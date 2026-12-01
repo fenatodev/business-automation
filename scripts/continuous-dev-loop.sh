@@ -2,26 +2,27 @@
 #
 # continuous-dev-loop.sh — Agent-agnostic continuous development supervisor.
 #
-# Runs one independent agent execution per safe work package. Logs stay outside
-# the repository. The loop stops on /tmp/business-automation.stop, a dirty
-# worktree, an open agent PR, or a real blocking condition.
+# Runs one independent agent execution per safe work package. The agent may
+# commit, push, and open a PR; this supervisor waits for CI and merges normal,
+# low-risk PRs. Protected scopes and unresolved gates stop for human review.
+# Logs stay outside the repository. Stop with /tmp/business-automation.stop.
 #
 # This script is agent-agnostic. Configure your agent via environment variables:
 #
-#   BA_AGENT_BIN=/path/to/agent-executable   (required)
+#   BA_AGENT_BIN=/absolute/path/to/agent      (required; Junie wrapper below)
 #   BA_AGENT_KIND=junie                       (default; uses --task flag)
 #   BA_AGENT_KIND=stdin                       (fallback; reads task from stdin)
 #   BA_AGENT_ARGS="--flag1 --flag2"           (optional extra arguments)
 #
-# For Junie CLI, authentication is required. Set one of:
-#   JUNIE_API_KEY=your_api_key
-#   Or pass --auth via BA_AGENT_ARGS: BA_AGENT_ARGS="--auth your_api_key"
+# Junie authentication must be supplied as JUNIE_API_KEY through a protected
+# environment/secret manager; never put credentials in BA_AGENT_ARGS or Git.
 #
 # Examples:
-#   JUNIE_API_KEY=sk-... BA_AGENT_BIN=scripts/junie-wrapper.sh scripts/continuous-dev-loop.sh
-#   BA_AGENT_BIN=antigravity scripts/continuous-dev-loop.sh
+#   BA_AGENT_BIN="$PWD/scripts/junie-wrapper.sh" scripts/continuous-dev-loop.sh
+#   BA_AGENT_KIND=stdin BA_AGENT_BIN=/absolute/path/to/wrapper scripts/continuous-dev-loop.sh
 #
-# The agent receives the task prompt via stdin and must report one of:
+# The agent receives the task prompt through the configured mode and must
+# report one of:
 #   PR_READY   — PR opened, ready for CI and merge
 #   BLOCKED    — blocking condition; stop the loop
 #   NO_SAFE_WP — no safe work package available; retry after backoff
@@ -29,14 +30,18 @@
 set -Eeuo pipefail
 
 WORKTREE="${BA_CONTINUOUS_WORKTREE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+WORKTREE="$(cd "$WORKTREE" && pwd)"
+export BA_CONTINUOUS_WORKTREE="$WORKTREE"
 LOG_DIR="${BA_CONTINUOUS_LOG_DIR:-/tmp/business-automation-agent-loop}"
 STOP_FILE="${BA_CONTINUOUS_STOP_FILE:-/tmp/business-automation.stop}"
 TASK_FILE="${BA_CONTINUOUS_TASK_FILE:-$WORKTREE/scripts/continuous-dev-task.md}"
+if [[ "$TASK_FILE" != /* ]]; then TASK_FILE="$PWD/$TASK_FILE"; fi
 INTERVAL="${BA_CONTINUOUS_INTERVAL:-20}"
 MAX_BACKOFF="${BA_CONTINUOUS_MAX_BACKOFF:-300}"
 
 # Agent configuration (BA_AGENT_BIN is required)
 AGENT_BIN="${BA_AGENT_BIN:-}"
+if [[ "$AGENT_BIN" == */* && "$AGENT_BIN" != /* ]]; then AGENT_BIN="$PWD/$AGENT_BIN"; fi
 AGENT_KIND="${BA_AGENT_KIND:-junie}"
 AGENT_ARGS="${BA_AGENT_ARGS:-}"
 
@@ -46,20 +51,21 @@ usage() {
   cat <<'EOF'
 Usage: scripts/continuous-dev-loop.sh [--once] [--dry-run]
 
-Runs one independent agent execution per safe work package. Logs stay outside
-the repository. The loop stops on /tmp/business-automation.stop, a dirty
-worktree, an open agent PR, or a real blocking condition.
+Runs one independent agent execution per safe work package. The agent may
+commit, push, and open a PR; the supervisor waits for CI and automatically
+merges normal, low-risk PRs. Protected scopes and unresolved gates stop for
+human review. Logs are written outside the repository.
 
 Required environment:
   BA_AGENT_BIN=/path/to/agent   Agent executable (required)
-  For Junie CLI: set JUNIE_API_KEY or use BA_AGENT_ARGS="--auth <key>"
+  For Junie CLI: set JUNIE_API_KEY via a protected environment/secret manager
 
 Optional environment:
   BA_AGENT_KIND=junie           Agent mode (default: junie, uses --task flag)
   BA_AGENT_KIND=stdin           Fallback mode (reads task from stdin)
   BA_AGENT_ARGS="--f1 --f2"     Extra arguments passed to the agent
   BA_CONTINUOUS_WORKTREE=/path  Worktree directory (default: script parent)
-  BA_CONTINUOUS_LOG_DIR=/path   Log directory (default: /tmp/...-agent-loop)
+  BA_CONTINUOUS_LOG_DIR=/path   Log directory (default: /tmp/business-automation-agent-loop)
   BA_CONTINUOUS_STOP_FILE=/path Stop sentinel file (default: /tmp/business-automation.stop)
   BA_CONTINUOUS_TASK_FILE=/path Task prompt file (default: scripts/continuous-dev-task.md)
   BA_CONTINUOUS_INTERVAL=20     Base backoff interval in seconds
@@ -67,8 +73,8 @@ Optional environment:
   BA_GH_BIN=gh                  GitHub CLI path
 
 Options:
-  --once     Run a single iteration and exit
-  --dry-run  Print what would be done without executing
+  --once     Process at most one WP; it can push/open/merge a PR before exiting
+  --dry-run  Check local readiness and print the plan; no agent or GitHub mutation
   -h, --help Show this help
 
 Agent contract:
@@ -106,6 +112,10 @@ trap on_signal INT TERM
 require_tools() {
   [[ -n "$AGENT_BIN" ]] || { log "BLOCKED: BA_AGENT_BIN is not set"; return 1; }
   command -v "$AGENT_BIN" >/dev/null 2>&1 || { log "BLOCKED: agent executable not found: $AGENT_BIN"; return 1; }
+  if [[ "$AGENT_KIND" == "junie" && -z "${JUNIE_API_KEY:-}" ]]; then
+    log "BLOCKED: JUNIE_API_KEY is required for Junie; provide it through a protected environment"
+    return 1
+  fi
   command -v git >/dev/null || { log "BLOCKED: git not found"; return 1; }
   command -v "$GH_BIN" >/dev/null || { log "BLOCKED: GitHub CLI not found: $GH_BIN"; return 1; }
   command -v jq >/dev/null || { log "BLOCKED: jq not found"; return 1; }
@@ -146,7 +156,7 @@ pr_risk_reason() {
   local number="$1" title files
   title="$("$GH_BIN" pr view "$number" --json title --jq '.title')"
   files="$("$GH_BIN" pr diff "$number" --name-only)"
-  if printf '%s\n' "$files" | grep -Eiq '(^|/)(alembic|migrations?)(/|$)|(^|/)(auth|security|rbac|credentials?)(/|\\.)|(^|/)(Dockerfile|docker-compose[^/]*)$|(^|/)(deploy|cloudflare|vps|n8n)(/|$)|(^|/)(\.env|.*\\.(pem|key))$'; then
+  if printf '%s\n' "$files" | grep -Eiq '(^|/)(alembic|migrations?)(/|$)|(^|/)alembic\.ini$|(^|/)app/(auth|dependencies|database|models|schemas)\.py$|(^|/)app/routers/jobs\.py$|(^|/)(AGENTS\.md|pyproject\.toml|uv\.lock|requirements[^/]*|continuous-dev-loop\.sh|continuous-dev-task\.md|development-continuity\.md)$|(^|/)docs/(DECISIONS|PRODUCT|ROADMAP)\.md$|(^|/)docs/architecture/adr(/|$)|(^|/)\.github/workflows(/|$)|(^|/)(auth|security|rbac|tenant|tenancy|credentials?)(/|[.])|(^|/)(Dockerfile|docker-compose[^/]*)$|(^|/)(deploy|cloudflare|vps|n8n)(/|$)|(^|/)(\.env|.*[.](pem|key))$'; then
     printf '%s\n' "high-risk PR #$number ($title)"
     return 0
   fi
@@ -253,10 +263,6 @@ merge_agent_pr() {
 
 run_agent() {
   log "START: independent agent execution ($AGENT_BIN, kind=$AGENT_KIND)"
-  if ((DRY_RUN)); then
-    log "DRY-RUN: would execute $AGENT_BIN with $TASK_FILE"
-    return 0
-  fi
 
   local last_message="$LOG_DIR/$RUN_ID.last-message.txt"
 
@@ -266,27 +272,26 @@ run_agent() {
     read -ra args <<< "$AGENT_ARGS"
   fi
 
-  case "$AGENT_KIND" in
-    junie)
-      # Junie CLI: pass task via --task flag (non-interactive mode)
-      # Read the task file content and pass it as --task argument
-      local task_content
-      task_content="$(<"$TASK_FILE")"
-      # Export JUNIE_API_KEY if set, so the agent subprocess can authenticate
-      if [[ -n "${JUNIE_API_KEY:-}" ]]; then
+  (
+    cd "$WORKTREE"
+    case "$AGENT_KIND" in
+      junie)
+        # Junie CLI: pass task via --task flag (non-interactive mode).
+        local task_content
+        task_content="$(<"$TASK_FILE")"
         export JUNIE_API_KEY
-      fi
-      "$AGENT_BIN" --task="$task_content" "${args[@]}" > "$last_message" 2>&1
-      ;;
-    stdin)
-      # Generic stdin mode: agent reads task from stdin
-      "$AGENT_BIN" "${args[@]}" < "$TASK_FILE" > "$last_message" 2>&1
-      ;;
-    *)
-      log "BLOCKED: unsupported agent kind: $AGENT_KIND"
-      return 1
-      ;;
-  esac
+        "$AGENT_BIN" --task="$task_content" "${args[@]}" > "$last_message" 2>&1
+        ;;
+      stdin)
+        # Generic stdin mode: agent reads task from stdin.
+        "$AGENT_BIN" "${args[@]}" < "$TASK_FILE" > "$last_message" 2>&1
+        ;;
+      *)
+        log "BLOCKED: unsupported agent kind: $AGENT_KIND"
+        return 1
+        ;;
+    esac
+  )
 }
 
 agent_status() {
@@ -299,6 +304,16 @@ agent_status() {
 main() {
   require_tools || exit 2
   if stop_requested; then log "STOP: stop file exists: $STOP_FILE"; exit 0; fi
+  if ((DRY_RUN)); then
+    worktree_clean || exit 3
+    local branch
+    branch="$(git -C "$WORKTREE" branch --show-current)"
+    [[ "$branch" == "main" ]] || { log "BLOCKED: dry-run expects main, found $branch"; exit 3; }
+    log "DRY-RUN: local preflight passed for $WORKTREE on main"
+    log "DRY-RUN: no fetch/pull, agent, PR, push, or merge was performed; logs were written to $RUN_LOG"
+    log "DRY-RUN: a full run can push/open one WP PR and merge it after successful CI if it is low risk and GitHub permits"
+    exit 0
+  fi
   prepare_main || exit 3
   run_agent || { log "BLOCKED: agent execution failed; no retry in this run"; exit 4; }
   case "$(agent_status || true)" in
