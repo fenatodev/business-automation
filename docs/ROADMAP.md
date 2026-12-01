@@ -185,6 +185,15 @@ permanece intacto. A suíte ampla pode ser executada preservando esse isolamento
 A investigação do contrato de WP-562 pode ocorrer em paralelo à preparação e
 revisão de segurança do WP-561; implementar os dois em pacotes separados.
 
+A inspeção do WP-562 confirmou um gate para qualquer reidratação ou reexecução:
+jobs `agent_reply` persistem mensagem, histórico e prompt no payload, enquanto
+`/jobs` não exige autenticação e serializa o `job.__dict__` completo. Recarregar
+o store no singleton poderia expor esses dados; reexecutar um job pendente após
+restart também pode repetir chamadas, pois o estado `running` não é persistido
+antes da execução e o handler atual é uma closure local. A definição do contrato
+pode avançar em paralelo, mas implementar recuperação exige primeiro fechar a
+autorização/isolamento do WP-561 e definir explicitamente retry/idempotência.
+
 ### Issues e escopo
 
 - [#78](https://github.com/fenatodev/business-automation/issues/78) permanece
