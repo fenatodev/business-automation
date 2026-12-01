@@ -1,8 +1,23 @@
 # Roadmap
 
-Direção vigente em 2026-10-07, conforme a [Architecture Baseline v1](architecture/baseline-v1.md), referência oficial adotada no WP-001. O [plano detalhado](architecture/delivery-plan-v1.md) descreve prioridades e gates; este documento resume a sequência. Não é compromisso de prazo nem autorização para implementar ou executar migrations.
+Direção arquitetural adotada em 2026-10-07 conforme a [Architecture Baseline v1](architecture/baseline-v1.md); a diretriz vigente de desenvolvimento foi registrada em [DECISIONS.md](DECISIONS.md) em 2026-12-01. O [plano detalhado](architecture/delivery-plan-v1.md) descreve prioridades e gates; este documento resume a sequência. Não é compromisso de prazo nem autorização para executar migrations.
 
-## Necessário agora
+## Desenvolvimento local vigente
+
+Continuar o desenvolvimento funcional e técnico no repositório até concluir e estabilizar o escopo planejado. Testes automatizados, simulações com dados sintéticos, mocks, integrações controladas, correções, refatorações e revisões continuam normalmente. A conclusão de uma fase operacional com clientes reais não é condição para abrir ou executar WPs locais.
+
+A passagem para **Finalização / Implantação** exige avaliação do estado do projeto e autorização do responsável. Até lá, pendências operacionais ficam registradas nessa etapa e não são convertidas automaticamente em bloqueadores de desenvolvimento.
+
+### Regra para auditorias
+
+Toda auditoria deve apresentar separadamente:
+
+1. Bloqueadores técnicos do desenvolvimento atual, com dependência concreta e evidência.
+2. Melhorias técnicas recomendadas, ordenadas por risco e dependências.
+3. Pendências operacionais adiadas para Finalização / Implantação.
+4. Decisões humanas necessárias somente nessa etapa final.
+
+## Prioridade operacional de Client 0 (não bloqueia desenvolvimento local)
 
 - Definir uma oferta e um fluxo Client 0: oportunidade → qualificação → proposta e aprovação → projeto e entrega → cobrança → pós-venda e suporte.
 - Tratar Client 0 como a operação da própria empresa, com responsáveis, evidências de aceite e próxima ação.
@@ -12,7 +27,7 @@ Direção vigente em 2026-10-07, conforme a [Architecture Baseline v1](architect
 - Preparar identidade, autorização, isolamento, acesso privado, observabilidade mínima e backup/restore antes de dados operacionais na API. Exposição pública depende de segurança comprovada.
 - Validar o ciclo comercial e de entrega manualmente enquanto a fundação técnica é preparada.
 
-“Agora” inclui decisões e procedimentos humanos; não exige implementar todas essas capacidades no repositório de uma vez.
+Esta lista orienta a prontidão operacional e pode exigir decisões/procedimentos humanos; não suspende nem define o escopo do desenvolvimento local.
 
 ### Status atual da F1
 
@@ -26,13 +41,14 @@ Em 2026-10-08, a F1 está **concluída para o piloto privado Client 0**, com evi
 
 Essa conclusão não equivale a produção pública. Permanecem proibidos por padrão: exposição pública, ingestão em massa, portal externo e ampliação de dados sensíveis sem gate próprio.
 
-O próximo avanço é F2: executar um ciclo Client 0 real e assistido, preservando fallback manual e as fontes de verdade definidas.
+F2 continua sendo a fase operacional de um ciclo Client 0 real e assistido. Seu gate limita declarar a fase concluída e iniciar a operação correspondente; não impede desenvolvimento local nem testes sintéticos. A execução real fica na etapa final, sujeita aos gates e à autorização do responsável.
 
-## Prontidão de apresentação antes de novos contatos (restrição Client 0)
+## Finalização operacional de Client 0 — contato e apresentação (adiado)
 
 Por escolha do responsável em 2026-10-08, **pausar novas propostas e prospecção**
-enquanto é preparada uma estrutura verificável. Esta ordem **não substitui
-os gates F0–F5** e não transforma marketing em pré-requisito arquitetural
+até autorização posterior. Os itens desta seção são preparação operacional
+final, não bloqueios de desenvolvimento de software. Esta ordem **não substitui
+os gates F0–F5** nem transforma marketing em pré-requisito arquitetural
 universal para outros clientes.
 
 Na **F2**, executar recortes curtos, com um WP e validação por vez:
@@ -98,10 +114,11 @@ Na **F2**, executar recortes curtos, com um WP e validação por vez:
 A [matriz de prontidão pré-contato](operations/precontact-readiness.md)
 explicita evidências, bloqueios e estado **pendente** de cada gate.
 
-A **saída real da F2 continua exigindo oportunidade até recebimento e
+A **saída operacional da F2 continua exigindo oportunidade até recebimento e
 revisão do resultado**, com fontes verificáveis. Concluir site, demo ou
 simulação prepara a abordagem, mas **não comprova venda/entrega**
-e não autoriza avançar automaticamente à F3.
+e não autoriza avançar automaticamente à F3. Esse gate não bloqueia
+funcionalidades locais, testes sintéticos ou integrações controladas.
 
 ## Preparar agora, implementar conforme o fluxo exigir
 
@@ -113,7 +130,18 @@ e não autoriza avançar automaticamente à F3.
 - Um canal e uma receita de automação por vez; n8n ou Activepieces somente como motor auxiliar quando justificado.
 - Onboarding e operação dos primeiros clientes com o mesmo core, configuração e credenciais segregadas, sem forks.
 
-## Adiado
+## Finalização / Implantação — pendências deliberadamente adiadas
+
+Após a avaliação do estado do projeto e autorização do responsável, tratar
+nesta etapa: VPS e infraestrutura de produção; implantação pública e domínio,
+DNS, SSL; publicação definitiva do site; operação e validação com clientes
+reais, prospecção e contatos; cobrança, pagamentos e definições fiscais,
+jurídicas e contratuais finais; credenciais e integrações com fornecedores ou
+ambientes reais; backup/restore definitivos de produção; e ativação de
+workflows com efeitos reais. Esses itens não são bloqueadores do trabalho
+local. Os gates de segurança e aprovação permanecem obrigatórios.
+
+## Funcionalidades de produto adiadas
 
 - Billing de SaaS, assinaturas self-service, planos e cobrança por uso.
 - Provisionamento e portal self-service, RAG e bases de conhecimento por empresa.
@@ -121,6 +149,11 @@ e não autoriza avançar automaticamente à F3.
 - Microserviços, Kubernetes e infraestrutura distribuída sem necessidade comprovada.
 
 ## Fases e critérios de avanço
+
+F0–F5 descrevem maturidade de produto/operação e seus gates; não são uma fila
+que paralisa o desenvolvimento local. Podem ser desenvolvidas e testadas
+capacidades das fases seguintes com mocks e dados sintéticos sem declarar
+concluída uma fase operacional ou habilitar efeitos reais.
 
 | Fase | Resultado esperado | Gate de saída |
 | --- | --- | --- |
@@ -130,6 +163,48 @@ e não autoriza avançar automaticamente à F3.
 | F3 — automação útil | Automatizar um gargalo comprovado | Falhas, duplicação, timeout e reconciliação testados; benefício medido |
 | F4 — primeiros clientes | Entrega repetível com o mesmo core | Sem fork, com isolamento, suporte e custo operacional conhecidos |
 | F5 — produto | Empacotamento guiado por demanda real | Repetibilidade e sustentabilidade demonstradas; SaaS é opcional |
+
+## Próximos work packages técnicos recomendados
+
+Ordem baseada na auditoria de `main@accb838` (2026-12-01); são recomendações
+de desenvolvimento local, não novas decisões comerciais:
+
+1. **WP-560 — Isolar o `JobStore` nos testes.** Configurar o caminho do banco,
+   manter `data/jobs.db` como padrão de produção e provar que testes usam banco
+   temporário. É pré-requisito para executar com segurança a suíte completa,
+   porque o singleton atual grava no SQLite versionado.
+2. **WP-561 — Proteger `/jobs`.** Exigir identidade autenticada, derivar tenant
+   do contexto autenticado e cobrir listagem, retries, cleanup e leitura de
+   erros; `company_id` do cliente não pode conceder acesso. Exige testes
+   específicos e segunda revisão de segurança; não expor a rota antes disso.
+3. **WP-562 — Definir recuperação da fila após restart.** Caracterizar o
+   contrato pretendido para estados pendentes/em execução/falhos e então
+   decidir, com testes, se `load_all()` deve reidratar a fila. A persistência
+   SQLite existe, mas a reidratação não é chamada hoje; não alterar sem fechar
+   o contrato.
+
+WP-560 precede a suíte ampla; após ele, a investigação do contrato de WP-562
+pode ocorrer em paralelo à preparação/revisão de segurança do WP-561. Não
+implementar ambos no mesmo pacote.
+
+### Issues e escopo
+
+- [#78](https://github.com/fenatodev/business-automation/issues/78) permanece
+  um gate humano para a primeira operação real, mas seu título atual “antes de
+  novas WPs” conflita com esta diretriz. Deve continuar aberto e ser
+  reclassificado como gate operacional, sem bloquear WPs locais.
+- [#81](https://github.com/fenatodev/business-automation/issues/81) é um
+  planejamento amplo, não autorização de implementação/contatos; qualquer
+  trabalho futuro deve virar WP sintético, pequeno e aprovado, sem efeitos
+  externos.
+- [#94](https://github.com/fenatodev/business-automation/issues/94) e
+  [#99](https://github.com/fenatodev/business-automation/issues/99) são gates
+  de infraestrutura/conta OCI para operação e ficam na etapa final.
+- [#131–#138](https://github.com/fenatodev/business-automation/issues/131)
+  tratam do executor n8n; são uma trilha separada de hardening. Workflow segue
+  INACTIVE e não se contornam gates de autorização.
+- Não foi localizada issue aberta específica para o isolamento do `JobStore`
+  ou a autorização de `/jobs`.
 
 Executar [work packages pequenos e autossuficientes](architecture/work-packages-v1.md), um por sessão. A arquitetura completa orienta o destino; cada implementação deve resolver um recorte verificável.
 

@@ -4,6 +4,8 @@ Data: 2026-10-07. Base inspecionada: `main`, commit `84ea22e`.
 Status: referência arquitetural oficial adotada pelo WP-001 em 2026-10-07.
 Não representa features implementadas nem autorização para deploy/migrations; decisões comerciais continuam sujeitas aos gates correspondentes.
 
+**Nota de estado:** o inventário de implementação abaixo é um retrato histórico de `main@84ea22e`, não o estado atual do código. Na auditoria de 2026-12-01, `app/main.py` registra 11 routers e `app/models.py` define nove entidades ORM; os números e a lista da seção de estado abaixo não devem ser usados como inventário atual. Consulte o código e o roadmap vigente para o estado atual.
+
 ## 1. Objetivo e leitura
 
 Operar uma empresa de automação digital: encontrar demanda, vender um escopo executável, entregar, cobrar, sustentar o resultado e demonstrar valor. A própria empresa é o Client 0. A receita inicial vem de serviços e ofertas repetíveis; construir SaaS não é pré-condição para vender.

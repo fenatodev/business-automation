@@ -9,12 +9,16 @@ O projeto tem dois objetivos complementares:
 1. estruturar e automatizar a operação da própria empresa como **Client 0**;
 2. transformar as capacidades validadas em serviços, integrações e produtos de automação reutilizáveis para outros clientes.
 
+## Desenvolvimento atual
+
+O projeto permanece em desenvolvimento local até concluir e estabilizar o escopo planejado. VPS, implantação pública e validação operacional com clientes reais pertencem à etapa final; não impedem testes locais, simulações sintéticas, mocks, correções ou evolução funcional. Consulte a [decisão vigente](docs/DECISIONS.md) e o [roadmap](docs/ROADMAP.md).
+
 ## What is implemented
 
 - FastAPI application with multi-tenant CRM domain modeling;
 - SQLAlchemy models and PostgreSQL-oriented persistence with Alembic migrations;
 - Bearer token authentication with API keys (SHA-256) and tenant isolation by Company;
-- Complete commercial cycle F2: intake → opportunity → triage → proposal brief → approval → in progress → done/lost;
+- Commercial pipeline capabilities: intake → opportunity → triage → proposal brief → approval → in progress → done/lost (software workflow, not evidence of a completed real Client 0 cycle);
 - Conversation management with search, filter (including by customer), pagination, sorting, close/reopen, notes, bulk operations, date filter, and export CSV;
 - Lead management with status, notes, search, source filter, bulk operations, customer conversion, date filter, and export CSV;
 - Customer management with search, sort, pagination, edit, detail view, date filter, and export CSV;
@@ -77,7 +81,7 @@ O projeto tem dois objetivos complementares:
 - Conversation triage suggestion — `POST /conversations/{id}/suggest-triage` suggests next action for conversations;
 - Follow-up tasks — automatic follow-up task creation based on conversation context;
 - Scheduled jobs — cron-like periodic tasks for recurring operations;
-- SQLite job persistence — durable storage for scheduled jobs;
+- SQLite-backed job records; queue rehydration after process restart is not implemented/verified;
 - Conversation escalation rules — automatic escalation based on response time and priority;
 - Auto-triage for conversations — AI suggests triage action when conversation is created;
 - Conversation favorites (WP-279) — toggle favorite (★/☆) on conversations with visual star button;
@@ -85,7 +89,7 @@ O projeto tem dois objetivos complementares:
 - Opportunity context in message suggestion (WP-281) — `POST /conversations/suggest-message` accepts `opportunity_id`;
 - AI-assisted lead status suggestion (WP-282) — `POST /leads/{id}/suggest-status` suggests next status;
 - Opportunity context in UI message suggestion (WP-283) — opp-conv-suggest sends opportunity_id;
-- 4061 pytest tests covering happy paths, invalid relationships, agent-service failures, tenant isolation, and UI contracts.
+- Pytest coverage includes happy paths, invalid relationships, agent-service failures, tenant isolation, and UI contracts; obtain the current test count by running the suite when safe.
 
 ## Engineering case study
 
@@ -94,11 +98,11 @@ The useful part of this project is not the idea of "AI for business". It is the 
 | Engineering concern | Current approach |
 | --- | --- |
 | Domain modeling | Explicit Company, Opportunity, Lead, Customer, Conversation, Message, InternalTask entities. |
-| Tenant-aware data relationships | Company ownership enforced at API level; cross-company misuse returns 403. |
+| Tenant-aware data relationships | Authenticated domain routes enforce Company ownership; the `/jobs` router still lacks authentication and tenant authorization. |
 | Authentication | Bearer API keys with role-based access (admin, operator). |
 | API failure behavior | Missing resources and invalid ownership return explicit client errors. |
 | AI integration failure | Customer input preserved, failed agent output not fabricated, internal details not leaked. |
-| Regression protection | 4061 tests cover happy paths, failures, tenant isolation, UI contracts, cross-module creation, AI-assisted triage and intake suggestion. |
+| Regression protection | Automated tests cover happy paths, failures, tenant isolation, UI contracts, cross-module creation, AI-assisted triage and intake suggestion; counts are not pinned here. |
 | Product boundaries | ERP and automation engines remain external integrations. |
 
 ### Example evaluation mindset
@@ -167,6 +171,9 @@ This is an active engineering project, not a production-ready SaaS.
 Known gaps include:
 
 - multi-tenant isolation needs production validation;
+- the `/jobs` router lacks authentication and tenant authorization and must not be treated as safe for operational exposure;
+- the job store writes to a versioned SQLite file by default, so full tests must wait until test isolation is fixed;
+- persisted job records are not rehydrated into the in-memory queue on startup;
 - ERPNext integration is not yet implemented;
 - n8n workflow remains inactive pending authorization;
 - real backup with Restic is gated but not yet executed;

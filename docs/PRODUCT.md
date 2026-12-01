@@ -6,9 +6,11 @@ Business Automation API is evolving into a horizontal, reusable AI Business Auto
 
 ## Commercial strategy
 
-In the short term, the platform will also support delivery of real automation services to clients. It does not need a complete self-service SaaS experience before creating commercial value. Real usage should validate the shared core; customer adaptations should preferably be configuration over that core, not forks or independent applications.
+In a later commercial stage, the platform will also support delivery of real automation services to clients. It does not need a complete self-service SaaS experience before creating commercial value. Real usage will validate the shared core when the project reaches authorized operational finalization; customer adaptations should preferably be configuration over that core, not forks or independent applications.
 
 The project also demonstrates development, AI, automation, and security capabilities.
+
+Real-client operation and validation belong to the finalization/implantation stage. They are not prerequisites for continuing local product development, automated tests, synthetic simulations, or controlled integrations.
 
 ## Validation cases
 
@@ -60,7 +62,7 @@ n8n may later be used as an automation/integration layer where it accelerates de
 4. Do not add complex infrastructure without proven need.
 5. Security before public exposure.
 6. Never put real client data in the public repository.
-7. Validate with real clients early.
+7. Validate software locally with synthetic and controlled tests during development; validate operation with real clients only in the authorized finalization stage.
 8. Keep product domain separate from external tools.
 9. Avoid coupling to one AI model, channel, or niche.
 10. Do not turn every additional commercial service into a SaaS feature.

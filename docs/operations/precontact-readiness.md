@@ -5,6 +5,8 @@
 **Referências:** `docs/ROADMAP.md` (F0–F5), `docs/architecture/delivery-plan-v1.md`, `docs/operations/client0-offer-v1.md`.  
 **Premissa do responsável:** finalizar uma estrutura demonstrável antes de contatar clientes, enviar novas propostas ou retomar prospecção. A oportunidade já armazenada permanece como dado privado; **não** exportar seus detalhes, identidade ou conteúdo para o Git, site ou marketing.
 
+**Escopo deste documento:** gates de prontidão para contato e operação real do Client 0. Eles não bloqueiam desenvolvimento local, correções, testes automatizados/sintéticos ou integrações controladas; a sequência de desenvolvimento vigente está em [ROADMAP.md](../ROADMAP.md).
+
 ## A. Situação técnica verificada, sem extrapolação
 
 | Item | Estado / evidência | Interpretação correta |

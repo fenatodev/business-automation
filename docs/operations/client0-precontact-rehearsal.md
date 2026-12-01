@@ -124,10 +124,11 @@ prospectar" pode ser revisada pelo responsável depois de avaliar as
 pendências, mas o simulador **não autoriza** reabrir leads, disparar
 contatos, aprovar propostas ou marcar F2 concluída.
 
-Próximo trabalho deve ser escolhido conforme o **primeiro bloqueio real
-de prontidão**, preferindo decisões operacionais e validação do
-back-office/hosting ao invés de codificar um produto prematuramente.
-Não passar à F3 sem gargalo efetivamente observado e mensurado.
+Esta recomendação trata somente do **próximo passo de prontidão operacional**:
+escolhê-lo conforme o primeiro gate real de contato/operação. Ela não suspende
+o desenvolvimento local nem substitui a sequência técnica do
+[roadmap vigente](../ROADMAP.md). Não passar à F3 operacional sem gargalo
+efetivamente observado e mensurado.
 
 **Nenhum uso do Continue/Qwen ou Desktop Commander é necessário** para
 rodar esta fixture no GitHub Actions; se o CI não estiver disponível,

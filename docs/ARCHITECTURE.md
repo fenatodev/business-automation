@@ -12,10 +12,12 @@ O cabeçalho de proposta da baseline registra seu estado na elaboração. A ado�
 - **Monólito modular inicialmente:** preservar o core horizontal e evoluir em pacotes pequenos, sem microserviços ou infraestrutura especulativa.
 - **Core:** CRM, qualificação, conversas, regras reutilizáveis, coordenação de automações, configuração por empresa e contratos de integração.
 - **ERPNext:** back-office padrão inicial para funções maduras, como documentos comerciais, financeiro, cobrança e gestão convencional de projetos e suporte, conforme aderência validada. Evitar duplicação e definir um dono por dado.
-- **Cobrança de serviços agora:** parte do ciclo operacional, podendo começar com processo humano no back-office. Billing de SaaS, assinaturas self-service e cobrança por uso ficam para depois.
+- **Cobrança de serviços no ciclo operacional:** pode começar com processo humano no back-office quando a operação for autorizada. Billing de SaaS, assinaturas self-service e cobrança por uso ficam para depois.
 - **Automações:** n8n ou Activepieces são motores auxiliares opcionais; regras de domínio ficam no core ou no sistema autoritativo explícito.
 - **IA:** assistência com aprovação humana quando necessária, desacoplada de modelo/provider; indisponibilidade não deve impedir a operação manual.
 - **Segurança e operação:** acesso controlado, integridade, backups e recuperação antes do uso operacional da API; autenticação, autorização e isolamento comprovados antes da exposição pública.
+
+O desenvolvimento funcional e técnico continua localmente até a conclusão do escopo planejado. Gates de clientes reais, infraestrutura de produção e publicação pertencem à etapa final e não suspendem o desenvolvimento; consulte a [decisão vigente](DECISIONS.md) e o [roadmap](ROADMAP.md). Os gates de segurança para uso real e exposição pública permanecem obrigatórios.
 
 Company permanece a raiz lógica do tenant. Clientes que compram serviços da empresa são Customers do Client 0; uma venda não cria automaticamente outro tenant. Instalações segregadas do mesmo código são compatíveis com evitar forks por cliente.
 

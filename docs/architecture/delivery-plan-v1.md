@@ -1,7 +1,9 @@
 # Architecture Baseline v1 — prioridades e roadmap
 
-Data: 2026-10-07. Proposta, não compromisso de prazo nem autorização de implementação.
+Data: 2026-10-07. Referência de prioridades operacionais, não compromisso de prazo nem autorização de implementação.
 Referência: [baseline](baseline-v1.md). N = necessário agora para o ciclo inicial; P = contrato preparado, implementação posterior; A = adiado. “Agora” não significa implementar tudo antes de vender: procedimentos humanos e ERP podem suprir a operação.
+
+Este plano descreve gates de maturidade operacional, não uma suspensão do desenvolvimento local. Conforme a [decisão vigente](../DECISIONS.md), o desenvolvimento e os testes sintéticos/controlados continuam até a conclusão do escopo técnico planejado. Gates de ciclo real limitam declarar uma fase operacional concluída ou iniciar efeitos reais, não a implementação local.
 
 ## 1. Lista priorizada de capacidades
 
@@ -54,6 +56,8 @@ Escopo: captura/triagem manual, CRM mínimo, catálogo pequeno, proposta/aceite,
 Gate de saída: um ciclo real rastreável de oportunidade a recebimento/resultado, sem dados reais no Git; venda perdida e proposta revisada também têm procedimento; oferta/aceite/recebível possuem fonte verificável; continuidade manual funciona. Métricas iniciais: tempo gasto, pontos de erro, próxima ação perdida, prazo de entrega e recebimento.
 
 Não exigir integração completa para validar o negócio. O piloto ERP é trabalho separado, em instalação nova conhecida; documentos gerados manualmente podem ser vinculados por referência até o adapter estar pronto.
+
+O ciclo real é necessário para declarar F2 concluída e passar à operação correspondente; não é pré-condição para continuar desenvolvimento local, usar mocks ou validar software com dados sintéticos.
 
 ### F3 — automatizar o gargalo comprovado
 
