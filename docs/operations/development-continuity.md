@@ -97,52 +97,90 @@ autorização, persistência ou integração externa.
 - Codex é opcional e temporário; **Junie deve continuar sem acesso à sessão ou memória do Codex**.
 - A aplicação comercial permanece sob gate explícito: não ativar workflows, publicar API nem enviar mensagens sem autorização.
 
-## Esteira local contínua do Codex
+## Esteira local contínua autônoma
 
-O desenvolvimento contínuo local usa `scripts/continuous-dev-loop.sh`, que
-inicia uma execução independente do Codex CLI por WP. O prompt operacional
-está em `scripts/continuous-dev-task.md`; cada execução termina após uma WP,
-um bloqueio real ou a ausência de uma WP segura.
+`scripts/continuous-dev-loop.sh` executa WPs locais em sequência usando o
+executor configurado por ambiente; o prompt está em
+`scripts/continuous-dev-task.md`. A autonomia cobre seleção de um WP seguro,
+implementação, testes, commit/push da branch, abertura do PR, espera do CI e
+merge normal de PRs de baixo risco quando a revisão e as regras do GitHub
+permitem. Não requer uma confirmação humana entre esses PRs de baixo risco.
 
-O supervisor trabalha somente em árvore limpa na `main`, não inicia outra WP
-enquanto houver PR `wp/*` aberto, preserva logs em
-`/tmp/business-automation-codex-loop/` e usa backoff progressivo para falhas
-transitórias. Ele não apaga alterações locais, não usa `git reset --hard` ou
-`git clean`, e respeita `/tmp/business-automation.stop`.
+O executor não faz merge: essa decisão cabe ao supervisor. O merge automático
+para em escopos protegidos, revisão obrigatória/solicitada, CI falho ou ausente,
+head do PR alterado, árvore inesperadamente suja, PR `wp/*` já aberto ou outro
+bloqueio. Um filtro por caminhos de arquivo atua como proteção adicional para
+migrations, auth/dados, o router `/jobs`, configuração/dependências, arquivos do
+próprio supervisor, CI e decisões do produto; ele não substitui revisão humana
+exigida nem controles de branch do GitHub. Não há bypass de revisão nem uso de
+permissões administrativas. `NO_SAFE_WP` é transitório e recebe backoff;
+`BLOCKED` encerra o loop. A ausência de PR `wp/*` aberto é verificada antes de
+iniciar cada WP.
 
-Para executar uma vez:
+O supervisor opera no checkout configurado por `BA_CONTINUOUS_WORKTREE` (por
+padrão, o diretório do projeto que contém o script) e inicia o agente nesse
+diretório. Logs ficam em `/tmp/business-automation-agent-loop/` por padrão; o
+arquivo `/tmp/business-automation.stop` interrompe o ciclo sem apagar trabalho.
+O supervisor exige `main` limpa, sincroniza com `origin/main` e nunca usa
+`git reset --hard` ou `git clean`.
+
+Configuração recomendada com o wrapper Junie já versionado:
+
+```bash
+export BA_AGENT_BIN="$PWD/scripts/junie-wrapper.sh"
+export BA_AGENT_KIND=junie
+# Forneça JUNIE_API_KEY pelo ambiente seguro/gerenciador de segredos;
+# não a grave no Git.
+```
+
+`BA_AGENT_BIN` é obrigatório. `BA_AGENT_KIND` usa `junie` por padrão (`--task`)
+ou `stdin` para executores/wrappers que leem o prompt pela entrada padrão;
+`BA_AGENT_ARGS` aceita argumentos adicionais separados por espaços. A CLI `gh`
+deve estar autenticada e `jq` instalado. Não passe credenciais em argumentos,
+arquivos do repositório ou logs.
+
+Faça um preflight local antes de ativar o ciclo:
+
+```bash
+scripts/continuous-dev-loop.sh --dry-run
+```
+
+`--dry-run` verifica a configuração básica, `main` e a limpeza local; não faz
+fetch/pull, não consulta nem altera PRs, e não inicia o agente. O próprio log é
+gravado no diretório configurado fora do repositório.
+
+Para processar no máximo uma WP:
 
 ```bash
 scripts/continuous-dev-loop.sh --once
 ```
 
-Para iniciar o ciclo contínuo:
+**Atenção:** `--once` não é uma simulação; pode executar o agente, criar
+commit/push/PR e mesclar um PR de baixo risco após CI. Para o ciclo contínuo:
 
 ```bash
-rm -f /tmp/business-automation.stop
 scripts/continuous-dev-loop.sh
 ```
 
-Para parar sem apagar nada:
+Para parar sem apagar trabalho:
 
 ```bash
 touch /tmp/business-automation.stop
 ```
 
-O supervisor usa Codex CLI 0.165.0 com `--sandbox danger-full-access` e
-`approval_policy="never"`, conforme as flags disponíveis localmente. O modo
-`--dry-run` apenas registra a execução planejada; a validação normal continua
-exigindo árvore limpa, autenticação GitHub e ausência de PR aberto.
+Para iniciar novamente depois de uma parada, remova somente o sentinel
+configurado (`/tmp/business-automation.stop` por padrão). Não iniciar outra
+instância em paralelo sobre o mesmo checkout.
 
 ## Primeira sessão de qualquer agente
 
-1. Verificar branch e árvore de trabalho; usar novo worktree da `main` para não sobrescrever trabalho anterior.
+1. Usar somente o checkout/cwd fornecido pelo supervisor; verificar repositório, branch `main` e árvore de trabalho limpa. Não assumir caminhos de outro host nem sobrescrever trabalho anterior.
 2. Ler `AGENTS.md`, os specs das WPs e os PRs abertos antes de implementar.
 3. Uma tarefa focada por branch e PR; não desenvolver arquitetura paralela.
 4. `uv sync --frozen` em venv próprio do agente, sem assumir que `.venv` do worktree seja válido.
 5. Executar `uv run pytest -q`, `uv run python -m compileall -q app tests`, `git diff --check origin/main...HEAD`. Para migrações e concorrência, também testar PostgreSQL descartável.
 6. Apresentar evidência com contagem real, riscos, commits e próxima ação; não afirmar E2E PASS com testes unitários.
-7. Merge apenas após CI e autorização. Nunca mesclar pelo Junie sem instrução específica.
+7. O agente nunca mescla. O supervisor pode fazer merge normal após CI apenas para PRs de baixo risco e quando as regras do GitHub permitirem; qualquer revisão obrigatória, escopo protegido ou bloqueio encerra o ciclo para revisão humana.
 
 ## Estado técnico no início desta WP
 
@@ -2064,9 +2102,14 @@ os handlers reais; sem mudanças de API, autorização, tenant, persistência,
 schema, migrations ou integrações.
 ## Supervisor agnóstico de executor
 
-O supervisor local não depende mais exclusivamente do Codex. O executor padrão
-continua sendo `codex`, mas Junie CLI, Antigravity CLI ou um wrapper local do
-agente podem ser usados com `BA_AGENT_KIND=stdin` e `BA_AGENT_BIN=/caminho/do-wrapper`.
-O wrapper recebe `scripts/continuous-dev-task.md` em stdin e deve retornar
-`PR_READY`, `BLOCKED` ou `NO_SAFE_WP`. Os gates de worktree, escopo protegido,
-CI, head SHA, revisão humana e merge normal permanecem no supervisor.
+O executor é configurável; `BA_AGENT_BIN` é obrigatório e `BA_AGENT_KIND`
+assume `junie` como padrão (`--task`). `JUNIE_API_KEY` deve vir do ambiente
+protegido. Codex, Antigravity ou outro wrapper que leia stdin pode usar
+`BA_AGENT_KIND=stdin`. O agente recebe `scripts/continuous-dev-task.md` e deve
+terminar com `PR_READY`, `BLOCKED` ou `NO_SAFE_WP`.
+
+O supervisor opera no checkout fornecido, com `main` limpa, e é responsável por
+CI, head SHA, revisão requerida, filtro de caminhos protegidos e merge normal
+de PRs de baixo risco. `--once` ainda pode publicar e mesclar uma WP completa;
+`--dry-run` só valida a prontidão local e grava log, sem chamar o agente nem
+alterar GitHub. O sentinel `BA_CONTINUOUS_STOP_FILE` permite interromper o loop.
