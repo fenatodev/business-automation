@@ -1,16 +1,52 @@
 """WP-541 — Job persistence with SQLite tests."""
+import hashlib
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 
-from app.services.job_queue import Job, JobStatus
-from app.services.job_store import JobStore
+from app.services.job_queue import Job, JobQueue, JobStatus
+from app.services.job_store import JobStore, job_store
 
 
 def _new_store():
     """Create a JobStore with a temporary database."""
     tmp = tempfile.mkdtemp()
     return JobStore(db_path=Path(tmp) / "test_jobs.db")
+
+
+def test_job_store_defaults_to_versioned_database_when_unconfigured(monkeypatch):
+    monkeypatch.delenv("JOB_STORE_DB_PATH", raising=False)
+    expected_path = Path(__file__).resolve().parents[1] / "data" / "jobs.db"
+
+    with patch.object(JobStore, "_init_db"):
+        store = JobStore()
+
+    assert store.db_path == expected_path
+
+
+def test_job_store_uses_configured_database_path(tmp_path, monkeypatch):
+    configured_path = tmp_path / "configured_jobs.db"
+    monkeypatch.setenv("JOB_STORE_DB_PATH", str(configured_path))
+
+    store = JobStore()
+
+    assert store.db_path == configured_path
+    assert configured_path.exists()
+
+
+def test_queue_persists_to_isolated_store_without_changing_versioned_database():
+    versioned_db_path = Path(__file__).resolve().parents[1] / "data" / "jobs.db"
+    original_digest = hashlib.sha256(versioned_db_path.read_bytes()).digest()
+
+    assert job_store.db_path.resolve() != versioned_db_path.resolve()
+
+    job = JobQueue().create_job(task_type="isolated-test", company_id=1)
+
+    persisted_job = job_store.get(job.job_id)
+    assert persisted_job is not None
+    assert persisted_job.task_type == "isolated-test"
+    assert hashlib.sha256(versioned_db_path.read_bytes()).digest() == original_digest
 
 
 # --- Basic save/get ---

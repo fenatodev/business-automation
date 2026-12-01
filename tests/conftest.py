@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -16,6 +17,10 @@ def token_hash(token: str) -> str:
 
 
 os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
+_JOB_STORE_TEST_DIR = tempfile.TemporaryDirectory(
+    prefix="business-automation-job-store-tests-"
+)
+os.environ["JOB_STORE_DB_PATH"] = str(Path(_JOB_STORE_TEST_DIR.name) / "jobs.db")
 os.environ["BA_ACCESS_IDENTITIES_JSON"] = json.dumps(
     [
         {
