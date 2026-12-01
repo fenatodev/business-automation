@@ -6,6 +6,7 @@ Uses a single SQLite file with WAL mode for concurrent access.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,7 +21,8 @@ class JobStore:
     """SQLite persistence layer for Job objects."""
 
     def __init__(self, db_path: Path | None = None):
-        self.db_path = db_path or _DEFAULT_DB_PATH
+        configured_path = os.environ.get("JOB_STORE_DB_PATH")
+        self.db_path = Path(db_path or configured_path or _DEFAULT_DB_PATH)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
