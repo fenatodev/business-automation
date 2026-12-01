@@ -1,5 +1,17 @@
 # Decision Log
 
+## 2026-12-01 — desenvolvimento local antes de finalização e implantação
+
+Status: Accepted; diretriz vigente do responsável pelo projeto.
+
+Decision: continuar o desenvolvimento local até concluir e estabilizar o escopo funcional e técnico planejado. Testes automatizados, simulações sintéticas, mocks, integrações controladas, revisões e documentação fazem parte do desenvolvimento normal. VPS, implantação pública, domínio/DNS/SSL definitivos, publicação final do site, operação ou validação com clientes reais, prospecção, cobrança/pagamentos reais, definições fiscais/jurídicas/contratuais finais, credenciais e ambientes reais de fornecedores, backup/restore da produção e ativação de workflows permanecem pendências da etapa **Finalização / Implantação**; não são bloqueios automáticos para desenvolvimento local.
+
+Stage transition: a passagem para Finalização / Implantação depende de avaliar o estado do projeto e de autorização explícita do responsável. Esta decisão não remove gates de autenticação, autorização, isolamento de tenant, segurança, privacidade ou aprovação de efeitos externos.
+
+Audit rule: toda auditoria deve separar (1) bloqueadores técnicos do desenvolvimento atual, (2) melhorias técnicas recomendadas, (3) pendências operacionais adiadas e (4) decisões humanas necessárias somente na etapa final. Não classificar os itens adiados como bloqueadores técnicos sem dependência concreta e demonstrada.
+
+Reference: [Roadmap](ROADMAP.md).
+
 ## 2026-10-08 — WP-008: lifecycle de dados do Client 0
 
 Status: Accepted para F1 / piloto privado.

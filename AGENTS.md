@@ -17,7 +17,7 @@ Python 3.12, FastAPI, SQLAlchemy, PostgreSQL, Alembic, Docker, uv, pytest e Olla
 - Dependências FastAPI ficam em `app/dependencies.py`.
 - Routers ficam em `app/routers/`.
 - Integração de IA fica em `app/services/agent.py`.
-- Routers atuais: `companies`, `leads`, `customers`, `conversations` e `opportunities`.
+- Routers registrados em `app/main.py`: `commercial_intake`, `companies`, `conversations`, `customers`, `internal_tasks`, `jobs`, `leads`, `opportunities`, `operator_ui`, `review_queue` e `scheduler`.
 
 ## Validação obrigatória
 
@@ -35,6 +35,8 @@ git diff --check
 ```
 
 Use sempre a contagem real retornada por `uv run pytest`; não mantenha contagem fixa de testes neste arquivo.
+
+Os testes devem configurar `JOB_STORE_DB_PATH` para um banco temporário antes da importação dos módulos da aplicação. Preserve essa proteção e a regressão que comprova que `data/jobs.db` versionado não é alterado.
 
 ## Regras de segurança e dados
 
@@ -138,6 +140,12 @@ O objetivo é uma plataforma multi-tenant de automação de negócios com IA.
 A API deve evoluir sem acoplar regras a um único cliente ou nicho.
 Configuração de agente específica por Company será uma capacidade futura.
 RAG, automações e integrações entram depois da fundação de dados, segurança e isolamento de tenant.
+
+## Etapa de desenvolvimento e auditorias
+
+O desenvolvimento local continua até concluir e estabilizar o escopo planejado. VPS, produção pública, publicação, operação com clientes reais e outras pendências da etapa final não bloqueiam automaticamente funcionalidades, correções, testes sintéticos/controlados ou documentação. A diretriz completa e os critérios de transição estão em [DECISIONS.md](docs/DECISIONS.md) e [ROADMAP.md](docs/ROADMAP.md).
+
+Toda auditoria deve separar: (1) bloqueadores técnicos do desenvolvimento atual; (2) melhorias técnicas recomendadas; (3) pendências operacionais adiadas; e (4) decisões humanas reservadas à etapa final. Preserve integralmente os gates de segurança, tenant, autorização e efeitos externos.
 
 ## Prioridade de execução
 

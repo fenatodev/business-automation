@@ -18,7 +18,7 @@ contato, publicação, faturamento ou coleta de dados de clientes.
 | D08 — comunicação/site | Confirmar hospedagem MXQ4K **somente após** boot/segurança; HTTPS, headers, disponibilidade, identidade e copy revisados; autorizar versão exata do site | Destino, SHA, operador e ato de publicação. Cloudflare estático fica como fallback | **PENDENTE** |
 | D09 — prospecção | Aprovação explícita para retomar seleção de leads e submissão de propostas por canal, limites de gastos e critérios de parada | Autorização humana de canal/escopo; propostas seguem gate G4a individual | **NÃO AUTORIZADA** |
 
-**D01 é um bloqueio real independente de software.** Nenhum site,
+**D01 é um bloqueio real para iniciar a operação comercial**, independente de software; não é bloqueio para desenvolvimento local. Nenhum site,
 modelo de IA, ERP ou nota em Markdown pode substituir condições
 fiscais/legais do prestador. Não presumir tipo de empresa.
 
