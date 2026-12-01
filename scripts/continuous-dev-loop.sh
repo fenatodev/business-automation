@@ -295,10 +295,14 @@ run_agent() {
 }
 
 agent_status() {
-  local last_message="$LOG_DIR/$RUN_ID.last-message.txt"
+  local last_message="$LOG_DIR/$RUN_ID.last-message.txt" status_line
   [[ -f "$last_message" ]] || return 1
-  grep -Eo '\**(PR_READY|BLOCKED|NO_SAFE_WP)\**' "$last_message" \
-    | tr -d '*' | tail -n 1
+  status_line="$(awk 'NF { last = $0 } END { print last }' "$last_message")"
+  if [[ "$status_line" =~ ^[[:space:]]*\**(PR_READY|BLOCKED|NO_SAFE_WP)\**[[:space:]]*$ ]]; then
+    printf '%s\n' "${BASH_REMATCH[1]}"
+  else
+    return 1
+  fi
 }
 
 main() {
@@ -317,12 +321,18 @@ main() {
   prepare_main || exit 3
   run_agent || { log "BLOCKED: agent execution failed; no retry in this run"; exit 4; }
   case "$(agent_status || true)" in
+    PR_READY)
+      ;;
     NO_SAFE_WP)
       log "NO_SAFE_WP: no safe package selected; retrying after backoff"
       return 11
       ;;
     BLOCKED)
       log "BLOCKED: agent reported a blocking condition"
+      return 10
+      ;;
+    *)
+      log "BLOCKED: agent output missing or invalid status"
       return 10
       ;;
   esac
