@@ -36,7 +36,7 @@ git diff --check
 
 Use sempre a contagem real retornada por `uv run pytest`; não mantenha contagem fixa de testes neste arquivo.
 
-**Restrição temporária de segurança:** até concluir o WP-560 de isolamento do `JobStore`, não execute a suíte completa. `job_store` cria `data/jobs.db` versionado durante a importação e testes de fila podem persistir nele. Primeiro corrigir/validar o isolamento e provar que o arquivo versionado não muda; mantenha `compileall` e `git diff --check` como verificações não destrutivas.
+Os testes devem configurar `JOB_STORE_DB_PATH` para um banco temporário antes da importação dos módulos da aplicação. Preserve essa proteção e a regressão que comprova que `data/jobs.db` versionado não é alterado.
 
 ## Regras de segurança e dados
 

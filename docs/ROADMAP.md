@@ -166,26 +166,24 @@ concluída uma fase operacional ou habilitar efeitos reais.
 
 ## Próximos work packages técnicos recomendados
 
-Ordem baseada na auditoria de `main@accb838` (2026-12-01); são recomendações
+Ordem baseada na auditoria de `main@459e3e0` (2026-12-01); são recomendações
 de desenvolvimento local, não novas decisões comerciais:
 
-1. **WP-560 — Isolar o `JobStore` nos testes.** Configurar o caminho do banco,
-   manter `data/jobs.db` como padrão de produção e provar que testes usam banco
-   temporário. É pré-requisito para executar com segurança a suíte completa,
-   porque o singleton atual grava no SQLite versionado.
-2. **WP-561 — Proteger `/jobs`.** Exigir identidade autenticada, derivar tenant
+1. **WP-561 — Proteger `/jobs`.** Exigir identidade autenticada, derivar tenant
    do contexto autenticado e cobrir listagem, retries, cleanup e leitura de
    erros; `company_id` do cliente não pode conceder acesso. Exige testes
    específicos e segunda revisão de segurança; não expor a rota antes disso.
-3. **WP-562 — Definir recuperação da fila após restart.** Caracterizar o
+2. **WP-562 — Definir recuperação da fila após restart.** Caracterizar o
    contrato pretendido para estados pendentes/em execução/falhos e então
    decidir, com testes, se `load_all()` deve reidratar a fila. A persistência
    SQLite existe, mas a reidratação não é chamada hoje; não alterar sem fechar
    o contrato.
 
-WP-560 precede a suíte ampla; após ele, a investigação do contrato de WP-562
-pode ocorrer em paralelo à preparação/revisão de segurança do WP-561. Não
-implementar ambos no mesmo pacote.
+WP-560 foi concluído e integrado em `main` pelo PR [#560](https://github.com/fenatodev/business-automation/pull/560),
+com banco temporário para testes e regressão que verifica que `data/jobs.db`
+permanece intacto. A suíte ampla pode ser executada preservando esse isolamento.
+A investigação do contrato de WP-562 pode ocorrer em paralelo à preparação e
+revisão de segurança do WP-561; implementar os dois em pacotes separados.
 
 ### Issues e escopo
 
