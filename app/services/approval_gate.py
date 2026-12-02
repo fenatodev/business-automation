@@ -19,7 +19,7 @@ database. It exists solely for approval consumption tracking.
 
 Usage:
     # Human operator (private key — OUTSIDE agent environment):
-    from app.services.approval_gate import Ed25519Signer
+    from app.services.approval_signer import Ed25519Signer
     signer = Ed25519Signer(private_key_pem=b"-----BEGIN...")
     approval = signer.sign(
         operation="workflow:activate",
@@ -39,7 +39,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import os
+import math
 import sqlite3
 import time
 from dataclasses import dataclass, field
@@ -96,108 +96,6 @@ class SignedApprovalEd25519:
 
 
 # ---------------------------------------------------------------------------
-# Ed25519 signer (private key — human operator only)
-# ---------------------------------------------------------------------------
-
-
-class Ed25519Signer:
-    """Creates Ed25519-signed approvals — private key side only.
-
-    This class holds the Ed25519 PRIVATE key and can sign approvals.
-    It MUST NOT be accessible to the agent/executor process.
-
-    In production, this runs in a separate environment (operator workstation,
-    vault, HSM) with the private key. The signed approval is then passed
-    to the executor via a secure channel for verification.
-
-    Usage:
-        signer = Ed25519Signer(private_key_pem=b"-----BEGIN...")
-        approval = signer.sign(
-            operation="workflow:activate",
-            payload={"workflow_id": "..."},
-            operator="human-admin",
-        )
-    """
-
-    def __init__(self, private_key_pem: bytes):
-        """Initialize with Ed25519 private key in PEM format.
-
-        Args:
-            private_key_pem: Ed25519 private key in PEM format.
-                MUST NOT be accessible to the agent/executor.
-        """
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
-            Ed25519PrivateKey,
-        )
-        from cryptography.hazmat.primitives import serialization
-
-        if not private_key_pem:
-            raise ValueError("Private key PEM must not be empty")
-
-        self._private_key: Ed25519PrivateKey = serialization.load_pem_private_key(
-            private_key_pem, password=None
-        )
-
-    @property
-    def public_key_pem(self) -> bytes:
-        """Return the public key in PEM format for the verifier."""
-        from cryptography.hazmat.primitives import serialization
-
-        return self._private_key.public_key().public_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PublicFormat.SubjectPublicKeyInfo,
-        )
-
-    def sign(
-        self,
-        operation: str,
-        payload: Any,
-        operator: str,
-        expires_in_seconds: float = 300.0,
-        nonce: str | None = None,
-    ) -> SignedApprovalEd25519:
-        """Create an Ed25519-signed approval.
-
-        Args:
-            operation: The operation type value, e.g. "workflow:activate".
-            payload: The payload to be executed.
-            operator: The authenticated human operator identity.
-            expires_in_seconds: Approval validity window (default 5 min).
-            nonce: Optional unique nonce; auto-generated if not provided.
-
-        Returns:
-            A SignedApprovalEd25519 that can be verified by the executor.
-        """
-        if nonce is None:
-            nonce = hashlib.sha256(
-                f"{time.time()}:{os.urandom(16).hex()}:{operator}".encode()
-            ).hexdigest()
-
-        payload_bytes = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
-        payload_hash = hashlib.sha256(payload_bytes).hexdigest()
-        expires_at = time.time() + expires_in_seconds
-
-        message = json.dumps({
-            "operation": operation,
-            "payload_hash": payload_hash,
-            "operator": operator,
-            "expires_at": expires_at,
-            "nonce": nonce,
-        }, sort_keys=True, default=str)
-
-        signature = self._private_key.sign(message.encode("utf-8"))
-
-        return SignedApprovalEd25519(
-            operation=operation,
-            payload_hash=payload_hash,
-            operator=operator,
-            expires_at=expires_at,
-            nonce=nonce,
-            signature=signature.hex(),
-        )
-
-
-# ---------------------------------------------------------------------------
 # Ed25519 verifier (public key only — executor side)
 # ---------------------------------------------------------------------------
 
@@ -225,14 +123,15 @@ class Ed25519Verifier:
     def __init__(
         self,
         public_key_pem: bytes,
-        ledger: "ApprovalLedger | None" = None,
+        ledger: "ApprovalLedger",
+        approver_id: str,
     ):
         """Initialize with Ed25519 public key in PEM format.
 
         Args:
             public_key_pem: Ed25519 public key in PEM format.
-            ledger: Optional ApprovalLedger for durable consumption tracking.
-                If provided, consumed approvals are recorded atomically.
+            ledger: Required ApprovalLedger for durable consumption tracking.
+            approver_id: Trusted identity bound to the configured public key.
         """
         from cryptography.hazmat.primitives.asymmetric.ed25519 import (
             Ed25519PublicKey,
@@ -241,11 +140,16 @@ class Ed25519Verifier:
 
         if not public_key_pem:
             raise ValueError("Public key PEM must not be empty")
+        if ledger is None:
+            raise LedgerError("Approval ledger is required for verification")
+        if not approver_id or not approver_id.strip():
+            raise ApprovalIdentityError("Configured approver identity is required")
 
         self._public_key: Ed25519PublicKey = serialization.load_pem_public_key(
             public_key_pem
         )
         self._ledger = ledger
+        self._approver_id = approver_id
 
     def validate(self, approval: SignedApprovalEd25519, payload: Any) -> bool:
         """Validate an Ed25519-signed approval.
@@ -270,14 +174,17 @@ class Ed25519Verifier:
             ApprovalReplayError: If the approval was already consumed.
             LedgerError: If the ledger is unavailable (fail-closed).
         """
-        # 0. Check ledger availability (fail-closed)
-        if self._ledger is not None:
-            if not self._ledger.is_available():
-                raise LedgerError(
-                    "Ledger unavailable — fail-closed to prevent silent replay"
-                )
+        # 0. Reject invalid nonce before touching the ledger.
+        if not isinstance(approval.nonce, str) or not approval.nonce.strip():
+            raise ApprovalNonceError("Approval nonce must be a non-empty string")
 
-        # 1. Verify Ed25519 signature
+        # 1. Check ledger availability (fail-closed)
+        if not self._ledger.is_available():
+            raise LedgerError(
+                "Ledger unavailable — fail-closed to prevent silent replay"
+            )
+
+        # 2. Verify Ed25519 signature
         message = approval.to_signed_message()
         try:
             signature_bytes = bytes.fromhex(approval.signature)
@@ -288,15 +195,20 @@ class Ed25519Verifier:
                 actual=approval.signature,
             )
 
-        # 2. Check expiration
+        # 3. Check expiration
         now = time.time()
-        if now > approval.expires_at:
+        if (
+            not isinstance(approval.expires_at, (int, float))
+            or isinstance(approval.expires_at, bool)
+            or not math.isfinite(approval.expires_at)
+            or now > approval.expires_at
+        ):
             raise ApprovalExpiredError(
                 operation=approval.operation,
                 expired_at=approval.expires_at,
             )
 
-        # 3. Verify payload hash
+        # 4. Verify payload hash
         payload_bytes = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
         actual_payload_hash = hashlib.sha256(payload_bytes).hexdigest()
 
@@ -307,9 +219,18 @@ class Ed25519Verifier:
                 actual=actual_payload_hash,
             )
 
-        # 4. Atomically consume in ledger (fail-closed)
-        if self._ledger is not None:
-            self._ledger.consume(approval.approval_id, approval.operation)
+        # 5. Bind the signed claim to the identity configured for this key.
+        if approval.operator != self._approver_id:
+            raise ApprovalIdentityError(
+                "Approval identity does not match the configured approver"
+            )
+
+        # 6. Atomically consume in ledger (fail-closed)
+        self._ledger.consume(
+            approval.approval_id,
+            approval.operation,
+            operator=approval.operator,
+        )
 
         return True
 
@@ -375,18 +296,24 @@ class ApprovalLedger:
         )
     """
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, create: bool = True):
         """Initialize the approval ledger.
 
         Args:
             path: Path to the SQLite database file. This is a NEW, ISOLATED
                 database — never the n8n internal database.
+            create: Allow explicit initialization of a new ledger. Production
+                consumers should pass False so a missing ledger fails closed.
 
         Raises:
             LedgerError: If the database cannot be opened or initialized.
         """
         self._path = str(path)
         self._available = True
+        self._create = create
+        if not create and not Path(self._path).is_file():
+            self._available = False
+            raise LedgerError("Approval ledger file is missing")
         try:
             self._init_db()
         except Exception as e:
@@ -406,10 +333,50 @@ class ApprovalLedger:
         """Initialize the database schema."""
         conn = self._get_connection()
         try:
-            conn.execute(self._CREATE_TABLE)
-            conn.commit()
+            if self._create:
+                conn.execute(self._CREATE_TABLE)
+                conn.commit()
+            self._validate_schema(conn)
         finally:
             conn.close()
+
+    @staticmethod
+    def _validate_schema(conn: sqlite3.Connection) -> None:
+        column_info = {
+            row["name"]: row for row in conn.execute(
+                "PRAGMA table_info(consumed_approvals)"
+            ).fetchall()
+        }
+        required_columns = {
+            "approval_id", "operation", "consumed_at", "operator"
+        }
+        if not required_columns.issubset(column_info):
+            raise sqlite3.DatabaseError("Ledger schema is missing required columns")
+        approval_id_info = column_info["approval_id"]
+        if not approval_id_info["notnull"] and not approval_id_info["pk"]:
+            raise sqlite3.DatabaseError("Ledger schema allows NULL approval IDs")
+
+        has_unique_approval_id = False
+        indexes = conn.execute(
+            "PRAGMA index_list(consumed_approvals)"
+        ).fetchall()
+        for index in indexes:
+            if not index["unique"]:
+                continue
+            safe_name = index["name"].replace('"', '""')
+            index_columns = [
+                row["name"] for row in conn.execute(
+                    f'PRAGMA index_info("{safe_name}")'
+                ).fetchall()
+            ]
+            if index_columns == ["approval_id"]:
+                has_unique_approval_id = True
+                break
+
+        if not has_unique_approval_id:
+            raise sqlite3.DatabaseError(
+                "Ledger schema is missing UNIQUE(approval_id)"
+            )
 
     def is_available(self) -> bool:
         """Check if the ledger is available for operations.
@@ -421,12 +388,15 @@ class ApprovalLedger:
             return False
         try:
             conn = self._get_connection()
+            self._validate_schema(conn)
             conn.execute("SELECT 1 FROM consumed_approvals LIMIT 1")
-            conn.close()
             return True
         except Exception:
             self._available = False
             return False
+        finally:
+            if "conn" in locals():
+                conn.close()
 
     def consume(
         self,
@@ -453,12 +423,18 @@ class ApprovalLedger:
             LedgerError: If the ledger is unavailable or write fails.
             ApprovalReplayError: If the approval was already consumed.
         """
+        if not isinstance(approval_id, str) or not approval_id.strip():
+            raise LedgerError("Approval ID must be a non-empty string")
+        if not isinstance(operation, str) or not operation.strip():
+            raise LedgerError("Operation must be a non-empty string")
         if not self._available:
             raise LedgerError("Ledger unavailable — fail-closed")
 
         conn = None
         try:
             conn = self._get_connection()
+            conn.execute("BEGIN IMMEDIATE")
+            self._validate_schema(conn)
             conn.execute(
                 "INSERT INTO consumed_approvals (approval_id, operation, consumed_at, operator) "
                 "VALUES (?, ?, ?, ?)",
@@ -499,6 +475,7 @@ class ApprovalLedger:
         try:
             conn = self._get_connection()
             try:
+                self._validate_schema(conn)
                 row = conn.execute(
                     "SELECT 1 FROM consumed_approvals WHERE approval_id = ?",
                     (approval_id,),
@@ -525,6 +502,7 @@ class ApprovalLedger:
         try:
             conn = self._get_connection()
             try:
+                self._validate_schema(conn)
                 row = conn.execute(
                     "SELECT COUNT(*) FROM consumed_approvals"
                 ).fetchone()
@@ -765,6 +743,14 @@ class ApprovalOperationMismatchError(Exception):
         super().__init__(
             f"Operation mismatch: approved {approved}, requested {requested}"
         )
+
+
+class ApprovalIdentityError(Exception):
+    """Raised when an approval identity is not bound to the trusted key."""
+
+
+class ApprovalNonceError(Exception):
+    """Raised when an approval has no valid replay-prevention nonce."""
 
 
 class ApprovalReplayError(Exception):

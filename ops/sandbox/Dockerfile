@@ -58,6 +58,7 @@ USER n8n-operator
 # - N8N_BASE_URL: n8n API URL
 # - N8N_API_KEY: n8n API key
 # - ED25519_PUBLIC_KEY: Ed25519 public key PEM (NO private key in executor)
+# - ED25519_APPROVER_ID: identity bound to the configured public key
 # - LEDGER_PATH: Path to approval ledger SQLite database
 
 # Health check: verify n8n API connectivity

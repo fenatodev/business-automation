@@ -17,6 +17,7 @@ Key scenarios:
 
 from __future__ import annotations
 
+import importlib.util
 import hashlib
 import json
 import os
@@ -29,18 +30,21 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.services.approval_gate import (
+    ApprovalIdentityError,
     ApprovalLedger,
     ApprovalOperationMismatchError,
     ApprovalReplayError,
-    Ed25519Signer,
     Ed25519Verifier,
     LedgerError,
     SignedApprovalEd25519,
 )
+from app.services.approval_signer import Ed25519Signer
 from app.services.n8n_executor import (
+    AuthorizationBlockError,
     ApprovalRequiredError as ExecutorApprovalRequiredError,
     ExecutorConfig,
     N8nExecutor,
+    OperationOutcomeUnknownError,
     OperationType,
     ProhibitedOperationError,
 )
@@ -93,7 +97,11 @@ def ledger(ledger_path):
 def verifier(ed25519_keys, ledger):
     """Create an Ed25519Verifier with synthetic public key."""
     _, public_pem = ed25519_keys
-    return Ed25519Verifier(public_key_pem=public_pem, ledger=ledger)
+    return Ed25519Verifier(
+        public_key_pem=public_pem,
+        ledger=ledger,
+        approver_id="test-operator",
+    )
 
 
 @pytest.fixture()
@@ -132,6 +140,11 @@ class TestRunnerEd25519:
         assert "ED25519_PUBLIC_KEY" in runner_source
         assert "APPROVAL_SECRET" not in runner_source
 
+    def test_runner_requires_approver_identity(self):
+        """The runner must bind signatures to configured approver identity."""
+        runner_source = Path("ops/sandbox/run_executor.py").read_text(encoding="utf-8")
+        assert "ED25519_APPROVER_ID" in runner_source
+
     def test_runner_no_hmac_secret(self):
         """The runner does not reference HMAC secret anywhere."""
         runner_source = Path("ops/sandbox/run_executor.py").read_text(encoding="utf-8")
@@ -143,6 +156,26 @@ class TestRunnerEd25519:
         runner_source = Path("ops/sandbox/run_executor.py").read_text(encoding="utf-8")
         assert "sys.exit(1)" in runner_source
         assert "Ledger initialization failed" in runner_source
+
+    def test_runner_does_not_create_missing_ledger(self, tmp_path, monkeypatch):
+        """A missing production ledger stops startup without creating a database."""
+        spec = importlib.util.spec_from_file_location(
+            "sandbox_run_executor", "ops/sandbox/run_executor.py"
+        )
+        assert spec is not None and spec.loader is not None
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+
+        ledger_path = tmp_path / "missing-ledger.db"
+        monkeypatch.setenv("ED25519_PUBLIC_KEY", "synthetic-public-key")
+        monkeypatch.setenv("ED25519_APPROVER_ID", "test-operator")
+        monkeypatch.setenv("LEDGER_PATH", str(ledger_path))
+
+        with pytest.raises(SystemExit) as exc:
+            runner.main()
+
+        assert exc.value.code == 1
+        assert not ledger_path.exists()
 
 
 # ---------------------------------------------------------------------------
@@ -168,6 +201,13 @@ class TestDockerfileCryptography:
         dockerfile = Path("ops/sandbox/Dockerfile").read_text(encoding="utf-8")
         assert "Ed25519" in dockerfile
 
+    def test_executor_image_does_not_copy_signer_module(self):
+        """The sandbox image must not contain private-key signing capability."""
+        dockerfile = Path("ops/sandbox/Dockerfile").read_text(encoding="utf-8")
+        gate = Path("app/services/approval_gate.py").read_text(encoding="utf-8")
+        assert "approval_signer.py" not in dockerfile
+        assert "class Ed25519Signer" not in gate
+
 
 # ---------------------------------------------------------------------------
 # TestDockerComposeEd25519: Compose uses Ed25519 public key
@@ -181,6 +221,11 @@ class TestDockerComposeEd25519:
         """The compose file sets ED25519_PUBLIC_KEY."""
         compose = Path("ops/sandbox/docker-compose.yml").read_text(encoding="utf-8")
         assert "ED25519_PUBLIC_KEY" in compose
+
+    def test_compose_has_approver_identity(self):
+        """The compose file binds the public key to a configured principal."""
+        compose = Path("ops/sandbox/docker-compose.yml").read_text(encoding="utf-8")
+        assert "ED25519_APPROVER_ID" in compose
 
     def test_compose_no_approval_secret(self):
         """The compose file does not set APPROVAL_SECRET."""
@@ -247,7 +292,7 @@ class TestExecuteWithQueueEd25519:
             operator="test-operator",
         )
 
-        # Omit nonce — should fail to reconstruct SignedApprovalEd25519
+        # Omit nonce — malformed approvals fail closed as an approval error.
         queue_data = {
             "operation": "workflow:activate",
             "payload": payload,
@@ -261,7 +306,7 @@ class TestExecuteWithQueueEd25519:
             },
         }
 
-        with pytest.raises(KeyError):
+        with pytest.raises(ExecutorApprovalRequiredError):
             executor.execute_with_queue(queue_data)
 
     def test_queue_validates_operation_before_consume(self, executor, verifier, signer, ledger):
@@ -294,6 +339,57 @@ class TestExecuteWithQueueEd25519:
             executor.execute_with_queue(queue_data)
 
         # Approval should NOT be consumed — ledger is empty
+        assert ledger.get_consumed_count() == 0
+
+    def test_execute_validates_operation_before_consume(self, executor, verifier, signer, ledger):
+        """The direct execution path must reject scope mismatch before consuming."""
+        executor.set_approval_verifier(verifier)
+        payload = {"workflow_id": "test-123"}
+        approval = signer.sign(
+            operation="workflow:activate",
+            payload=payload,
+            operator="test-operator",
+        )
+
+        with pytest.raises(ApprovalOperationMismatchError):
+            executor.execute(
+                operation=OperationType.WORKFLOW_DEACTIVATE,
+                payload=payload,
+                signed_approval=approval,
+            )
+
+        assert ledger.get_consumed_count() == 0
+
+    def test_execute_validates_resource_id_before_consume(self, executor, verifier, signer, ledger):
+        """Malformed endpoint payload must not consume a valid approval."""
+        executor.set_approval_verifier(verifier)
+        approval = signer.sign(
+            operation="workflow:activate",
+            payload={},
+            operator="test-operator",
+        )
+
+        with pytest.raises(ValueError, match="workflow_id"):
+            executor.execute(
+                operation=OperationType.WORKFLOW_ACTIVATE,
+                payload={},
+                signed_approval=approval,
+            )
+
+        assert ledger.get_consumed_count() == 0
+
+    def test_verifier_rejects_unbound_operator(self, verifier, signer, ledger):
+        """A signed operator claim must match the identity configured for its key."""
+        payload = {"workflow_id": "test-123"}
+        approval = signer.sign(
+            operation="workflow:activate",
+            payload=payload,
+            operator="untrusted-operator",
+        )
+
+        with pytest.raises(ApprovalIdentityError):
+            verifier.validate(approval, payload)
+
         assert ledger.get_consumed_count() == 0
 
     def test_queue_rejects_forged_signature(self, executor, verifier, signer, ed25519_keys):
@@ -367,7 +463,7 @@ class TestExecuteWithQueueEd25519:
             },
         }
 
-        with pytest.raises(KeyError):
+        with pytest.raises(ExecutorApprovalRequiredError):
             executor.execute_with_queue(queue_data)
 
     def test_queue_rejects_without_verifier(self, executor):
@@ -406,6 +502,174 @@ class TestExecuteWithQueueEd25519:
 # ---------------------------------------------------------------------------
 
 
+class TestAmbiguousOutcomes:
+    """Writes are never replayed and uncertain outcomes use read-only checks."""
+
+    def test_activation_reconciles_with_get_without_repeating_write(
+        self, executor, verifier, signer, ledger
+    ):
+        executor.set_approval_verifier(verifier)
+        payload = {"workflow_id": "test-123"}
+        approval = signer.sign(
+            operation="workflow:activate",
+            payload=payload,
+            operator="test-operator",
+        )
+        queue_data = {
+            "operation": "workflow:activate",
+            "payload": payload,
+            "approval": {
+                "operation": approval.operation,
+                "payload_hash": approval.payload_hash,
+                "operator": approval.operator,
+                "expires_at": approval.expires_at,
+                "nonce": approval.nonce,
+                "signature": approval.signature,
+            },
+        }
+
+        with patch.object(
+            executor,
+            "_execute_http",
+            side_effect=[RuntimeError("response lost"), {"active": True}],
+        ) as execute_http:
+            result = executor.execute_with_queue(queue_data)
+
+        assert result["status"] == "reconciled"
+        assert execute_http.call_count == 2
+        assert execute_http.call_args_list[0].args[0] == OperationType.WORKFLOW_ACTIVATE
+        assert execute_http.call_args_list[1].args[0] == OperationType.WORKFLOW_STATUS
+        assert ledger.get_consumed_count() == 1
+
+    def test_table_write_uncertainty_is_not_replayed(self, executor, verifier, signer):
+        executor.set_approval_verifier(verifier)
+        payload = {"table_id": "table-1", "rows": [{"value": "synthetic"}]}
+        approval = signer.sign(
+            operation="data-table:write",
+            payload=payload,
+            operator="test-operator",
+        )
+        queue_data = {
+            "operation": "data-table:write",
+            "payload": payload,
+            "approval": {
+                "operation": approval.operation,
+                "payload_hash": approval.payload_hash,
+                "operator": approval.operator,
+                "expires_at": approval.expires_at,
+                "nonce": approval.nonce,
+                "signature": approval.signature,
+            },
+        }
+
+        with patch.object(
+            executor,
+            "_execute_http",
+            side_effect=[RuntimeError("response lost"), {"rows": []}],
+        ) as execute_http:
+            result = executor.execute_with_queue(queue_data)
+
+        assert result["status"] == "unknown"
+        assert execute_http.call_count == 2
+        assert execute_http.call_args_list[0].args[0] == OperationType.DATA_TABLE_WRITE
+        assert execute_http.call_args_list[1].args[0] == OperationType.DATA_TABLE_READ
+
+    def test_401_403_write_block_does_not_reconcile_or_retry(
+        self, executor, verifier, signer
+    ):
+        executor.set_approval_verifier(verifier)
+        payload = {"workflow_id": "test-123"}
+        approval = signer.sign(
+            operation="workflow:activate",
+            payload=payload,
+            operator="test-operator",
+        )
+        queue_data = {
+            "operation": "workflow:activate",
+            "payload": payload,
+            "approval": {
+                "operation": approval.operation,
+                "payload_hash": approval.payload_hash,
+                "operator": approval.operator,
+                "expires_at": approval.expires_at,
+                "nonce": approval.nonce,
+                "signature": approval.signature,
+            },
+        }
+
+        with patch.object(
+            executor,
+            "_execute_http",
+            side_effect=AuthorizationBlockError(403, "/api/v1/workflows/test-123"),
+        ) as execute_http:
+            result = executor.execute_with_queue(queue_data)
+
+        assert result == {"status": "blocked", "error": "Authorization blocked"}
+        execute_http.assert_called_once()
+
+    def test_reconciliation_auth_block_stops_write_processing(
+        self, executor, verifier, signer
+    ):
+        executor.set_approval_verifier(verifier)
+        payload = {"workflow_id": "test-123"}
+        approval = signer.sign(
+            operation="workflow:activate",
+            payload=payload,
+            operator="test-operator",
+        )
+        queue_data = {
+            "operation": "workflow:activate",
+            "payload": payload,
+            "approval": {
+                "operation": approval.operation,
+                "payload_hash": approval.payload_hash,
+                "operator": approval.operator,
+                "expires_at": approval.expires_at,
+                "nonce": approval.nonce,
+                "signature": approval.signature,
+            },
+        }
+
+        with patch.object(
+            executor,
+            "_execute_http",
+            side_effect=[RuntimeError("response lost"), AuthorizationBlockError(401, "GET")],
+        ) as execute_http:
+            result = executor.execute_with_queue(queue_data)
+
+        assert result == {"status": "blocked", "error": "Authorization blocked"}
+        assert execute_http.call_count == 2
+        assert execute_http.call_args_list[1].args[0] == OperationType.WORKFLOW_STATUS
+
+    def test_direct_write_uncertainty_raises_without_replay(
+        self, executor, verifier, signer, ledger
+    ):
+        executor.set_approval_verifier(verifier)
+        payload = {"workflow_id": "test-123"}
+        approval = signer.sign(
+            operation="workflow:activate",
+            payload=payload,
+            operator="test-operator",
+        )
+
+        with patch.object(
+            executor,
+            "_execute_http",
+            side_effect=[RuntimeError("response lost"), RuntimeError("GET unavailable")],
+        ) as execute_http:
+            with pytest.raises(OperationOutcomeUnknownError):
+                executor.execute(
+                    operation=OperationType.WORKFLOW_ACTIVATE,
+                    payload=payload,
+                    signed_approval=approval,
+                )
+
+        assert execute_http.call_count == 2
+        assert execute_http.call_args_list[0].args[0] == OperationType.WORKFLOW_ACTIVATE
+        assert execute_http.call_args_list[1].args[0] == OperationType.WORKFLOW_STATUS
+        assert ledger.get_consumed_count() == 1
+
+
 class TestLedgerReplayAfterRestart:
     """Validate that ledger prevents replay after process restart."""
 
@@ -418,6 +682,7 @@ class TestLedgerReplayAfterRestart:
         verifier1 = Ed25519Verifier(
             public_key_pem=ed25519_keys[1],
             ledger=ledger1,
+            approver_id="test-operator",
         )
 
         payload = {"workflow_id": "test-123"}
@@ -435,6 +700,7 @@ class TestLedgerReplayAfterRestart:
         verifier2 = Ed25519Verifier(
             public_key_pem=ed25519_keys[1],
             ledger=ledger2,
+            approver_id="test-operator",
         )
 
         # Replay should be blocked
@@ -456,6 +722,7 @@ class TestLedgerReplayAfterRestart:
         verifier = Ed25519Verifier(
             public_key_pem=ed25519_keys[1],
             ledger=ledger,
+            approver_id="test-operator",
         )
         verifier.validate(approval, payload)
 
