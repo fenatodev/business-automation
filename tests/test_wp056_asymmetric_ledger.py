@@ -25,10 +25,11 @@ import httpx
 import pytest
 
 from app.services.approval_gate import (
-    Ed25519Signer,
     Ed25519Verifier,
     SignedApprovalEd25519,
     ApprovalLedger,
+    ApprovalIdentityError,
+    ApprovalNonceError,
     LedgerError,
     ApprovalSignatureError,
     ApprovalExpiredError,
@@ -41,6 +42,7 @@ from app.services.approval_gate import (
     SignedApproval,
     IntegrityJournal,
 )
+from app.services.approval_signer import Ed25519Signer
 from app.services.n8n_executor import (
     N8nExecutor,
     OperationType,
@@ -89,7 +91,11 @@ def ed25519_verifier(ed25519_keys, tmp_path):
     _, public_pem = ed25519_keys
     ledger_path = tmp_path / "ledger.db"
     ledger = ApprovalLedger(path=ledger_path)
-    return Ed25519Verifier(public_key_pem=public_pem, ledger=ledger), ledger
+    return Ed25519Verifier(
+        public_key_pem=public_pem,
+        ledger=ledger,
+        approver_id="test-operator",
+    ), ledger
 
 
 @pytest.fixture
@@ -151,7 +157,7 @@ class TestEd25519AsymmetricSignatures:
         )
         assert verifier.validate(approval, payload) is True
 
-    def test_verifier_rejects_wrong_key(self, ed25519_signer, ed25519_keys):
+    def test_verifier_rejects_wrong_key(self, ed25519_signer, ed25519_keys, tmp_path):
         """Verifier with different public key should reject the signature."""
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -163,7 +169,12 @@ class TestEd25519AsymmetricSignatures:
             format=__import__("cryptography.hazmat.primitives.serialization",
                               fromlist=[""]).PublicFormat.SubjectPublicKeyInfo,
         )
-        verifier = Ed25519Verifier(public_key_pem=other_public)
+        ledger = ApprovalLedger(path=tmp_path / "wrong-key-ledger.db")
+        verifier = Ed25519Verifier(
+            public_key_pem=other_public,
+            ledger=ledger,
+            approver_id="test-operator",
+        )
         payload = {"workflow_id": "test-123"}
         approval = ed25519_signer.sign(
             operation="workflow:activate",
@@ -173,18 +184,57 @@ class TestEd25519AsymmetricSignatures:
         with pytest.raises(ApprovalSignatureError):
             verifier.validate(approval, payload)
 
+    def test_verifier_rejects_empty_nonce_before_consumption(
+        self, ed25519_signer, ed25519_verifier
+    ):
+        payload = {"workflow_id": "test-123"}
+        approval = ed25519_signer.sign(
+            operation="workflow:activate",
+            payload=payload,
+            operator="test-operator",
+        )
+        approval_without_nonce = SignedApprovalEd25519(
+            operation=approval.operation,
+            payload_hash=approval.payload_hash,
+            operator=approval.operator,
+            expires_at=approval.expires_at,
+            nonce="",
+            signature=approval.signature,
+        )
+        verifier, ledger = ed25519_verifier
+
+        with pytest.raises(ApprovalNonceError):
+            verifier.validate(approval_without_nonce, payload)
+
+        assert ledger.get_consumed_count() == 0
+
+    def test_verifier_rejects_non_finite_expiration(self, ed25519_signer, ed25519_verifier):
+        payload = {"workflow_id": "test-123"}
+        approval = ed25519_signer.sign(
+            operation="workflow:activate",
+            payload=payload,
+            operator="test-operator",
+            expires_in_seconds=float("inf"),
+        )
+        verifier, ledger = ed25519_verifier
+
+        with pytest.raises(ApprovalExpiredError):
+            verifier.validate(approval, payload)
+
+        assert ledger.get_consumed_count() == 0
+
     def test_verifier_cannot_sign(self, ed25519_verifier):
         """Verifier should have NO sign method — trust boundary."""
         verifier, _ = ed25519_verifier
         assert not hasattr(verifier, 'sign')
         assert not hasattr(verifier, 'sign_approval')
 
-    def test_signer_has_public_key(self, ed25519_signer):
+    def test_signer_has_public_key(self, ed25519_signer, ed25519_verifier):
         """Signer should expose public key PEM for verifier setup."""
         public_pem = ed25519_signer.public_key_pem
         assert b"BEGIN PUBLIC KEY" in public_pem
         # Verify the public key works
-        verifier = Ed25519Verifier(public_key_pem=public_pem)
+        verifier, _ = ed25519_verifier
         payload = {"workflow_id": "test-123"}
         approval = ed25519_signer.sign(
             operation="workflow:activate",
@@ -454,7 +504,11 @@ class TestEd25519VerifierWithLedger:
 
         # First verifier consumes
         ledger1 = ApprovalLedger(path=ledger_path)
-        verifier1 = Ed25519Verifier(public_key_pem=public_pem, ledger=ledger1)
+        verifier1 = Ed25519Verifier(
+            public_key_pem=public_pem,
+            ledger=ledger1,
+            approver_id="test-operator",
+        )
         payload = {"workflow_id": "test-123"}
         approval = ed25519_signer.sign(
             operation="workflow:activate",
@@ -466,24 +520,49 @@ class TestEd25519VerifierWithLedger:
 
         # Simulate restart: new verifier with same ledger
         ledger2 = ApprovalLedger(path=ledger_path)
-        verifier2 = Ed25519Verifier(public_key_pem=public_pem, ledger=ledger2)
+        verifier2 = Ed25519Verifier(
+            public_key_pem=public_pem,
+            ledger=ledger2,
+            approver_id="test-operator",
+        )
         with pytest.raises(ApprovalReplayError):
             verifier2.validate(approval, payload)
 
-    def test_verifier_without_ledger_allows_replay(self, ed25519_signer, ed25519_keys):
-        """Without ledger, replay is not tracked (in-memory only)."""
+    def test_verifier_without_ledger_fails_closed(self, ed25519_keys):
+        """Verifier must not be constructed without durable replay protection."""
         _, public_pem = ed25519_keys
-        verifier = Ed25519Verifier(public_key_pem=public_pem, ledger=None)
-        payload = {"workflow_id": "test-123"}
-        approval = ed25519_signer.sign(
-            operation="workflow:activate",
-            payload=payload,
-            operator="test-operator",
-            nonce="no-ledger-nonce",
-        )
-        # Without ledger, the same approval can be validated twice
-        assert verifier.validate(approval, payload) is True
-        assert verifier.validate(approval, payload) is True
+        with pytest.raises(LedgerError, match="ledger.*required"):
+            Ed25519Verifier(
+                public_key_pem=public_pem,
+                ledger=None,
+                approver_id="test-operator",
+            )
+
+    def test_ledger_rejects_schema_without_unique_approval_id(self, tmp_path):
+        """A pre-existing schema without replay protection must fail closed."""
+        ledger_path = tmp_path / "ledger.db"
+        with sqlite3.connect(ledger_path) as connection:
+            connection.execute(
+                "CREATE TABLE consumed_approvals ("
+                "id INTEGER PRIMARY KEY, approval_id TEXT NOT NULL, "
+                "operation TEXT NOT NULL, consumed_at REAL NOT NULL, operator TEXT)"
+            )
+
+        with pytest.raises(LedgerError, match="schema"):
+            ApprovalLedger(path=ledger_path)
+
+    def test_ledger_rejects_nullable_unique_approval_id(self, tmp_path):
+        """A UNIQUE index is insufficient if NULL approval IDs are accepted."""
+        ledger_path = tmp_path / "nullable-ledger.db"
+        with sqlite3.connect(ledger_path) as connection:
+            connection.execute(
+                "CREATE TABLE consumed_approvals ("
+                "id INTEGER PRIMARY KEY, approval_id TEXT UNIQUE, "
+                "operation TEXT NOT NULL, consumed_at REAL NOT NULL, operator TEXT)"
+            )
+
+        with pytest.raises(LedgerError, match="NULL approval IDs"):
+            ApprovalLedger(path=ledger_path)
 
     def test_verifier_fail_closed_on_ledger_error(self, ed25519_signer, ed25519_keys):
         """Verifier should fail closed when ledger is unavailable."""
@@ -569,14 +648,12 @@ class TestN8nExecutorWithEd25519:
             )
 
     def test_executor_rejects_legacy_with_verifier(
-        self, executor_config, mock_http_client
+        self, executor_config, mock_http_client, ed25519_verifier
     ):
         """Legacy approval rejected even when verifier is configured."""
         executor = N8nExecutor(executor_config)
         executor._client = mock_http_client
-        executor.set_approval_verifier(
-            ApprovalVerifier(secret="test-secret")
-        )
+        executor.set_approval_verifier(ed25519_verifier[0])
 
         payload = {"workflow_id": "test-123"}
         content_hash = hashlib.sha256(

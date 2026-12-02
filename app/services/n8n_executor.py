@@ -9,27 +9,26 @@ Key design decisions:
 2. HTTP 401/403 responses are treated as definitive blocks — no retry, no fallback.
 3. Database operations are prohibited — only HTTP API calls are allowed.
 4. Credential access is prohibited — only metadata operations are allowed.
-5. Write operations require HMAC-signed approval via ApprovalVerifier.
+5. Write operations require Ed25519 approvals with durable replay protection.
 6. All operations are logged to a journal for audit and reconciliation.
 
-The executor integrates with ApprovalVerifier from approval_gate.py to ensure
-that write operations cannot be executed without a valid HMAC-signed approval
-from the human operator. The agent cannot forge approvals because the HMAC
-secret is not accessible to the executor process.
+The executor integrates with Ed25519Verifier from approval_gate.py to ensure
+that write operations require a signed approval bound to the configured key
+identity and consumed by the durable ledger.
 
 Usage:
     config = ExecutorConfig(base_url="http://localhost:5678", api_key="...")
     executor = N8nExecutor(config)
-    executor.set_approval_verifier(verifier)  # Inject HMAC verifier
+    executor.set_approval_verifier(verifier)  # Inject Ed25519 verifier
 
     # Read-only operation — no approval needed
     workflows = executor.execute(OperationType.WORKFLOW_LIST)
 
-    # Write operation — requires HMAC-signed approval
+    # Write operation — requires Ed25519-signed approval
     executor.execute_with_queue({
         "operation": "workflow:activate",
         "payload": {"workflow_id": "..."},
-        "approval": { ... SignedApproval fields ... }
+        "approval": { ... SignedApprovalEd25519 fields ... }
     })
 """
 
@@ -43,8 +42,11 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import quote
 
 import httpx
+
+from app.services.approval_gate import Ed25519Verifier, SignedApprovalEd25519
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +153,9 @@ class OperationJournalEntry:
 
     timestamp: float
     operation: OperationType
-    status: Literal["allowed", "denied", "expired_approval", "hash_mismatch"]
+    status: Literal[
+        "allowed", "denied", "expired_approval", "hash_mismatch", "reconciled", "unknown"
+    ]
     details: str
     operator: str | None = None
     content_hash: str | None = None
@@ -189,6 +193,10 @@ class AuthorizationBlockError(Exception):
         super().__init__(
             f"Authorization block ({status_code}) for {operation}: {details}"
         )
+
+
+class OperationOutcomeUnknownError(Exception):
+    """Raised when a write may have reached n8n but cannot be reconciled."""
 
 
 class ProhibitedOperationError(Exception):
@@ -248,12 +256,12 @@ class N8nExecutor:
     This executor enforces the governance policy at runtime:
     1. Only allowlisted operations are permitted.
     2. HTTP 401/403 is a definitive block — no retry, no fallback.
-    3. Write operations require HMAC-signed approval via ApprovalVerifier.
+    3. Write operations require Ed25519 approval and a durable ledger.
     4. All operations are logged to a journal.
     5. Database direct access is prohibited.
 
-    The executor integrates with ApprovalVerifier to validate HMAC-signed
-    approvals. Without a verifier, write operations are rejected.
+    The executor integrates with Ed25519Verifier to validate signed approvals.
+    Without a verifier and durable ledger, write operations are rejected.
 
     Usage:
         config = ExecutorConfig(base_url="http://localhost:5678", api_key="...")
@@ -263,11 +271,11 @@ class N8nExecutor:
         # Read-only operation — no approval needed
         workflows = executor.execute(OperationType.WORKFLOW_LIST)
 
-        # Write operation — requires HMAC-signed approval
+        # Write operation — requires Ed25519-signed approval
         executor.execute_with_queue({
             "operation": "workflow:activate",
             "payload": {"workflow_id": "..."},
-            "approval": { ... SignedApproval fields ... }
+            "approval": { ... SignedApprovalEd25519 fields ... }
         })
     """
 
@@ -284,14 +292,16 @@ class N8nExecutor:
             self._client.headers["X-N8N-API-KEY"] = config.api_key
 
     def set_approval_verifier(self, verifier: Any) -> None:
-        """Inject the ApprovalVerifier for HMAC-signed approval validation.
+        """Inject the Ed25519 verifier for signed approval validation.
 
         This method must be called before executing write operations.
         Without a verifier, write operations will be rejected.
 
         Args:
-            verifier: An ApprovalVerifier instance from approval_gate.py.
+            verifier: An Ed25519Verifier with a durable approval ledger.
         """
+        if not isinstance(verifier, Ed25519Verifier):
+            raise TypeError("Executor requires an Ed25519Verifier")
         self._verifier = verifier
 
     def close(self) -> None:
@@ -334,7 +344,7 @@ class N8nExecutor:
             raise AuthorizationBlockError(
                 status_code=response.status_code,
                 operation=response.request.url.path,
-                details=response.text[:200] if response.text else "",
+                details="Authorization rejected by n8n",
             )
 
     def execute(
@@ -347,16 +357,14 @@ class N8nExecutor:
         """Execute an n8n operation with enforcement.
 
         CRITICAL: Legacy OperationApproval (SHA-256) is REJECTED on all paths.
-        Write operations require a cryptographically signed approval
-        (SignedApprovalEd25519 or HMAC SignedApproval) validated by a configured
-        ApprovalVerifier. Without a verifier, write operations are always denied.
+        Write operations require a SignedApprovalEd25519 validated by a configured
+        Ed25519Verifier with a durable ledger. Legacy HMAC approvals are rejected.
 
         Args:
             operation: The operation type to execute.
             payload: Optional payload for the operation.
             approval: REJECTED — legacy OperationApproval is no longer accepted.
-            signed_approval: Cryptographically signed approval (SignedApprovalEd25519
-                or HMAC SignedApproval from approval_gate.py).
+            signed_approval: A SignedApprovalEd25519 from the trusted signer.
 
         Returns:
             The operation result (parsed JSON or None).
@@ -430,9 +438,16 @@ class N8nExecutor:
                     content_hash=self._compute_content_hash(payload),
                 )
 
-            # Validate via cryptographic verifier — this enforces the trust boundary
-            self._verifier.validate(signed_approval, payload)
+            if not isinstance(signed_approval, SignedApprovalEd25519):
+                raise ApprovalRequiredError(
+                    operation=operation.value,
+                    content_hash=self._compute_content_hash(payload),
+                )
+
+            # Validate all local scope and endpoint constraints before consuming.
             self._verifier.validate_operation(signed_approval, operation.value)
+            self._resolve_endpoint(operation, payload)
+            self._verifier.validate(signed_approval, payload)
 
         # 3. Execute the operation via HTTP API
         try:
@@ -463,6 +478,31 @@ class N8nExecutor:
                 else approval.operator if approval
                 else None
             )
+            if operation in APPROVAL_REQUIRED_OPERATIONS:
+                reconciled = self._reconcile_write(operation, payload)
+                if reconciled is not None:
+                    self._journal(OperationJournalEntry(
+                        timestamp=now,
+                        operation=operation,
+                        status="reconciled",
+                        details="Write state confirmed by a read-only reconciliation",
+                        operator=operator,
+                        content_hash=self._compute_content_hash(payload),
+                    ))
+                    return {"status": "reconciled", "result": reconciled}
+
+                self._journal(OperationJournalEntry(
+                    timestamp=now,
+                    operation=operation,
+                    status="unknown",
+                    details="Write outcome is uncertain; manual reconciliation required",
+                    operator=operator,
+                    content_hash=self._compute_content_hash(payload),
+                ))
+                raise OperationOutcomeUnknownError(
+                    "Write outcome is uncertain; do not retry automatically"
+                ) from e
+
             entry = OperationJournalEntry(
                 timestamp=now,
                 operation=operation,
@@ -475,7 +515,7 @@ class N8nExecutor:
 
     def _execute_http(self, operation: OperationType, payload: Any) -> Any:
         """Execute the HTTP request for the operation."""
-        method, path = self._resolve_endpoint(operation)
+        method, path = self._resolve_endpoint(operation, payload)
 
         kwargs: dict[str, Any] = {"method": method, "url": path}
         if payload is not None:
@@ -485,17 +525,64 @@ class N8nExecutor:
         self._check_authorization(response)
 
         if response.status_code >= 400:
-            raise RuntimeError(
-                f"HTTP {response.status_code} for {operation.value}: "
-                f"{response.text[:200]}"
-            )
+            raise RuntimeError(f"HTTP {response.status_code} for {operation.value}")
 
         try:
             return response.json()
         except json.JSONDecodeError:
             return response.text
 
-    def _resolve_endpoint(self, operation: OperationType) -> tuple[str, str]:
+    def _reconcile_write(self, operation: OperationType, payload: Any) -> Any | None:
+        """Make one read-only request to determine whether a write took effect."""
+        if not isinstance(payload, dict):
+            return None
+
+        try:
+            if operation in {
+                OperationType.WORKFLOW_ACTIVATE,
+                OperationType.WORKFLOW_DEACTIVATE,
+            }:
+                result = self._execute_http(
+                    OperationType.WORKFLOW_STATUS,
+                    {"workflow_id": payload.get("workflow_id")},
+                )
+                expected_active = operation == OperationType.WORKFLOW_ACTIVATE
+                if isinstance(result, dict) and result.get("active") is expected_active:
+                    return result
+                return None
+
+            if operation == OperationType.WORKFLOW_UPDATE:
+                result = self._execute_http(
+                    OperationType.WORKFLOW_GET,
+                    {"workflow_id": payload.get("workflow_id")},
+                )
+                expected = {
+                    key: value for key, value in payload.items()
+                    if key != "workflow_id"
+                }
+                if expected and isinstance(result, dict) and all(
+                    result.get(key) == value for key, value in expected.items()
+                ):
+                    return result
+                return None
+
+            if operation == OperationType.DATA_TABLE_WRITE:
+                self._execute_http(
+                    OperationType.DATA_TABLE_READ,
+                    {"table_id": payload.get("table_id")},
+                )
+        except AuthorizationBlockError:
+            raise
+        except Exception:
+            return None
+
+        return None
+
+    def _resolve_endpoint(
+        self,
+        operation: OperationType,
+        payload: Any = None,
+    ) -> tuple[str, str]:
         """Resolve the HTTP method and path for an operation."""
         endpoints = {
             OperationType.WORKFLOW_GET: ("GET", "/api/v1/workflows/{id}"),
@@ -515,7 +602,29 @@ class N8nExecutor:
                 operation=operation.value,
                 reason="Unknown operation type",
             )
-        return endpoints[operation]
+        method, path = endpoints[operation]
+        if "{id}" in path:
+            id_fields = {
+                OperationType.WORKFLOW_GET: "workflow_id",
+                OperationType.WORKFLOW_STATUS: "workflow_id",
+                OperationType.WORKFLOW_UPDATE: "workflow_id",
+                OperationType.WORKFLOW_ACTIVATE: "workflow_id",
+                OperationType.WORKFLOW_DEACTIVATE: "workflow_id",
+                OperationType.CREDENTIAL_METADATA: "credential_id",
+                OperationType.DATA_TABLE_READ: "table_id",
+                OperationType.DATA_TABLE_WRITE: "table_id",
+            }
+            id_field = id_fields[operation]
+            resource_id = payload.get(id_field) if isinstance(payload, dict) else None
+            if (
+                resource_id is None
+                or isinstance(resource_id, bool)
+                or not str(resource_id).strip()
+                or str(resource_id) in {".", ".."}
+            ):
+                raise ValueError(f"Missing required resource ID: {id_field}")
+            path = path.replace("{id}", quote(str(resource_id), safe=""))
+        return method, path
 
     def get_journal(self) -> list[OperationJournalEntry]:
         """Return the operation journal for audit."""
@@ -550,6 +659,7 @@ class N8nExecutor:
         operation_str = queue_data.get("operation", "")
         payload = queue_data.get("payload")
         approval_data = queue_data.get("approval")
+        approval: SignedApprovalEd25519 | None = None
 
         # Resolve operation type
         try:
@@ -569,7 +679,7 @@ class N8nExecutor:
 
         # For approval-required operations, validate via Ed25519 verifier
         if operation in APPROVAL_REQUIRED_OPERATIONS:
-            if self._verifier is None:
+            if not isinstance(self._verifier, Ed25519Verifier):
                 raise ApprovalRequiredError(
                     operation=operation_str,
                     content_hash=self._compute_content_hash(payload),
@@ -581,8 +691,14 @@ class N8nExecutor:
                     content_hash=self._compute_content_hash(payload),
                 )
 
-            # Reconstruct SignedApprovalEd25519 from queue data
-            from app.services.approval_gate import SignedApprovalEd25519
+            required_fields = {
+                "operation", "payload_hash", "operator", "expires_at", "nonce", "signature"
+            }
+            if not isinstance(approval_data, dict) or set(approval_data) != required_fields:
+                raise ApprovalRequiredError(
+                    operation=operation_str,
+                    content_hash=self._compute_content_hash(payload),
+                )
 
             approval = SignedApprovalEd25519(
                 operation=approval_data["operation"],
@@ -593,16 +709,70 @@ class N8nExecutor:
                 signature=approval_data["signature"],
             )
 
-            # Validate operation BEFORE consuming the approval
+            # Validate scope and endpoint before consuming the approval.
             self._verifier.validate_operation(approval, operation_str)
+            self._resolve_endpoint(operation, payload)
 
             # Validate Ed25519 signature and atomically consume in ledger
-            # If this fails, the approval is NOT consumed — safe to retry
             self._verifier.validate(approval, payload)
 
         # Execute the HTTP operation
         try:
             result = self._execute_http(operation, payload)
+            operator = approval.operator if approval else None
+            self._journal(OperationJournalEntry(
+                timestamp=time.time(),
+                operation=operation,
+                status="allowed",
+                details="Operation executed successfully",
+                operator=operator,
+                content_hash=self._compute_content_hash(payload) if payload else None,
+            ))
             return {"status": "ok", "result": result}
-        except Exception as e:
-            return {"status": "error", "error": str(e)}
+        except AuthorizationBlockError:
+            self._journal(OperationJournalEntry(
+                timestamp=time.time(),
+                operation=operation,
+                status="denied",
+                details="Authorization blocked by n8n; no fallback attempted",
+                operator=approval.operator if approval else None,
+            ))
+            return {"status": "blocked", "error": "Authorization blocked"}
+        except Exception:
+            if operation in APPROVAL_REQUIRED_OPERATIONS:
+                try:
+                    reconciled = self._reconcile_write(operation, payload)
+                except AuthorizationBlockError:
+                    self._journal(OperationJournalEntry(
+                        timestamp=time.time(),
+                        operation=operation,
+                        status="denied",
+                        details="Authorization blocked during reconciliation",
+                        operator=approval.operator if approval else None,
+                    ))
+                    return {"status": "blocked", "error": "Authorization blocked"}
+                if reconciled is not None:
+                    self._journal(OperationJournalEntry(
+                        timestamp=time.time(),
+                        operation=operation,
+                        status="reconciled",
+                        details="Write state confirmed by a read-only reconciliation",
+                        operator=approval.operator if approval else None,
+                        content_hash=self._compute_content_hash(payload),
+                    ))
+                    return {"status": "reconciled", "result": reconciled}
+
+                self._journal(OperationJournalEntry(
+                    timestamp=time.time(),
+                    operation=operation,
+                    status="unknown",
+                    details="Write outcome is uncertain; manual reconciliation required",
+                    operator=approval.operator if approval else None,
+                    content_hash=self._compute_content_hash(payload),
+                ))
+                return {
+                    "status": "unknown",
+                    "error": "Write outcome is uncertain; manual reconciliation required",
+                }
+
+            return {"status": "error", "error": "Operation failed"}

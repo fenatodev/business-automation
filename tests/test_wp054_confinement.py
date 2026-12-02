@@ -228,9 +228,9 @@ class TestExecutorRequiresVerifier:
 
         from app.services.approval_gate import (
             ApprovalLedger,
-            Ed25519Signer,
             Ed25519Verifier,
         )
+        from app.services.approval_signer import Ed25519Signer
         import tempfile
 
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
@@ -239,7 +239,11 @@ class TestExecutorRequiresVerifier:
         try:
             ledger = ApprovalLedger(path=ledger_path)
             signer = Ed25519Signer(private_key_pem=private_pem)
-            verifier = Ed25519Verifier(public_key_pem=public_pem, ledger=ledger)
+            verifier = Ed25519Verifier(
+                public_key_pem=public_pem,
+                ledger=ledger,
+                approver_id="human-admin",
+            )
             executor.set_approval_verifier(verifier)
 
             payload = {"workflow_id": "test"}
@@ -293,9 +297,9 @@ class TestExecutorRequiresVerifier:
 
         from app.services.approval_gate import (
             ApprovalLedger,
-            Ed25519Signer,
             Ed25519Verifier,
         )
+        from app.services.approval_signer import Ed25519Signer
         import tempfile
 
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
@@ -304,7 +308,11 @@ class TestExecutorRequiresVerifier:
         try:
             ledger = ApprovalLedger(path=ledger_path)
             signer = Ed25519Signer(private_key_pem=private_pem)
-            verifier = Ed25519Verifier(public_key_pem=public_pem, ledger=ledger)
+            verifier = Ed25519Verifier(
+                public_key_pem=public_pem,
+                ledger=ledger,
+                approver_id="human-admin",
+            )
             executor.set_approval_verifier(verifier)
 
             payload = {"workflow_id": "test"}
@@ -361,9 +369,9 @@ class TestExecutorRequiresVerifier:
 
         from app.services.approval_gate import (
             ApprovalLedger,
-            Ed25519Signer,
             Ed25519Verifier,
         )
+        from app.services.approval_signer import Ed25519Signer
         import tempfile
 
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
@@ -372,7 +380,11 @@ class TestExecutorRequiresVerifier:
         try:
             ledger = ApprovalLedger(path=ledger_path)
             fake_signer = Ed25519Signer(private_key_pem=fake_pem)
-            verifier = Ed25519Verifier(public_key_pem=real_public_pem, ledger=ledger)
+            verifier = Ed25519Verifier(
+                public_key_pem=real_public_pem,
+                ledger=ledger,
+                approver_id="human-admin",
+            )
             executor.set_approval_verifier(verifier)
 
             payload = {"workflow_id": "test"}

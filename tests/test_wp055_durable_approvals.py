@@ -67,6 +67,27 @@ def verifier(tmp_journal):
 
 
 @pytest.fixture
+def ed25519_verifier(tmp_path):
+    """Create a synthetic Ed25519 verifier for executor boundary tests."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from app.services.approval_gate import ApprovalLedger, Ed25519Verifier
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key_pem = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    ledger = ApprovalLedger(path=tmp_path / "approvals.db")
+    return Ed25519Verifier(
+        public_key_pem=public_key_pem,
+        ledger=ledger,
+        approver_id="test-operator",
+    )
+
+
+@pytest.fixture
 def executor_config():
     """Create an ExecutorConfig for testing."""
     return ExecutorConfig(
@@ -181,17 +202,15 @@ class TestDurableApprovalConsumption:
 
 
 class TestLegacyBypassBlocked:
-    """Test that legacy OperationApproval is blocked when HMAC verifier is configured."""
+    """Test that HMAC verifier support is removed from the executor."""
 
-    def test_legacy_approval_rejected_with_verifier(self, executor_config, mock_http_client):
+    def test_legacy_approval_rejected_with_verifier(
+        self, executor_config, mock_http_client, ed25519_verifier
+    ):
         """Legacy SHA-256 approval should be rejected when verifier is configured."""
         executor = N8nExecutor(executor_config)
         executor._client = mock_http_client
-
-        # Configure HMAC verifier
-        executor.set_approval_verifier(
-            ApprovalVerifier(secret="test-hmac-secret")
-        )
+        executor.set_approval_verifier(ed25519_verifier)
 
         # Create a legacy approval
         payload = {"workflow_id": "test-123"}
@@ -212,31 +231,19 @@ class TestLegacyBypassBlocked:
                 payload=payload,
                 approval=legacy_approval,
             )
+        mock_http_client.request.assert_not_called()
 
-    def test_signed_approval_works_with_verifier(self, executor_config, mock_http_client, signer):
-        """HMAC-signed approval should work when verifier is configured."""
+    def test_hmac_verifier_is_rejected(self, executor_config, mock_http_client):
+        """The executor must not accept a legacy HMAC verifier."""
         executor = N8nExecutor(executor_config)
         executor._client = mock_http_client
 
-        # Configure HMAC verifier with the same secret
-        executor.set_approval_verifier(
-            ApprovalVerifier(secret="test-hmac-secret")
-        )
+        with pytest.raises(TypeError, match="Ed25519Verifier"):
+            executor.set_approval_verifier(
+                ApprovalVerifier(secret="test-hmac-secret")
+            )
 
-        payload = {"workflow_id": "test-123"}
-        approval = signer.sign_approval(
-            operation="workflow:activate",
-            payload=payload,
-            operator="test-operator",
-        )
-
-        # Signed approval should work
-        result = executor.execute(
-            operation=OperationType.WORKFLOW_ACTIVATE,
-            payload=payload,
-            signed_approval=approval,
-        )
-        assert result == {"status": "ok"}
+        mock_http_client.request.assert_not_called()
 
     def test_legacy_approval_rejected_without_verifier(self, executor_config, mock_http_client):
         """Legacy approval is ALWAYS rejected — no bypass, even without verifier.
@@ -371,8 +378,12 @@ class TestAuthorizationBlocks:
 
         with patch.object(executor._client, 'request', return_value=mock_response):
             with pytest.raises(AuthorizationBlockError) as exc_info:
-                executor.execute(operation=OperationType.WORKFLOW_GET)
+                executor.execute(
+                    operation=OperationType.WORKFLOW_GET,
+                    payload={"workflow_id": "test-123"},
+                )
             assert exc_info.value.status_code == 401
+            assert "Unauthorized" not in str(exc_info.value)
 
     def test_403_raises_authorization_block(self, executor_config):
         """HTTP 403 should raise AuthorizationBlockError."""
@@ -387,8 +398,12 @@ class TestAuthorizationBlocks:
 
         with patch.object(executor._client, 'request', return_value=mock_response):
             with pytest.raises(AuthorizationBlockError) as exc_info:
-                executor.execute(operation=OperationType.WORKFLOW_GET)
+                executor.execute(
+                    operation=OperationType.WORKFLOW_GET,
+                    payload={"workflow_id": "test-123"},
+                )
             assert exc_info.value.status_code == 403
+            assert "Forbidden" not in str(exc_info.value)
 
     def test_no_retry_on_403(self, executor_config):
         """403 should not trigger any retry."""
@@ -501,14 +516,13 @@ class TestExpiredApproval:
 class TestExecutorWithSignedApproval:
     """Test N8nExecutor.execute() with the new signed_approval parameter."""
 
-    def test_signed_approval_via_execute(self, executor_config, mock_http_client, signer):
-        """execute() should accept signed_approval and validate via verifier."""
+    def test_signed_hmac_approval_via_execute_is_rejected(
+        self, executor_config, mock_http_client, ed25519_verifier, signer
+    ):
+        """execute() must reject HMAC approval verification."""
         executor = N8nExecutor(executor_config)
         executor._client = mock_http_client
-        executor.set_approval_verifier(
-            ApprovalVerifier(secret="test-hmac-secret")
-        )
-
+        executor.set_approval_verifier(ed25519_verifier)
         payload = {"workflow_id": "test-123"}
         approval = signer.sign_approval(
             operation="workflow:activate",
@@ -516,12 +530,13 @@ class TestExecutorWithSignedApproval:
             operator="test-operator",
         )
 
-        result = executor.execute(
-            operation=OperationType.WORKFLOW_ACTIVATE,
-            payload=payload,
-            signed_approval=approval,
-        )
-        assert result == {"status": "ok"}
+        with pytest.raises(ApprovalRequiredError):
+            executor.execute(
+                operation=OperationType.WORKFLOW_ACTIVATE,
+                payload=payload,
+                signed_approval=approval,
+            )
+        mock_http_client.request.assert_not_called()
 
     def test_signed_approval_requires_verifier(self, executor_config, mock_http_client, signer):
         """signed_approval should fail if no verifier is configured."""
