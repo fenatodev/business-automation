@@ -2,6 +2,7 @@ from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from app.observability import RequestObservabilityMiddleware
+from app.lifecycle import application_lifespan
 
 from app.routers.internal_tasks import router as internal_tasks_router
 from app.dependencies import get_db
@@ -21,6 +22,7 @@ from app.database import SessionLocal
 app = FastAPI(
     title="Fenato Business Automation API",
     version="0.1.0",
+    lifespan=application_lifespan,
 )
 app.add_middleware(RequestObservabilityMiddleware)
 

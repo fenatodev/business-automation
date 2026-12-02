@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 from pathlib import Path
@@ -73,8 +74,25 @@ TestingSessionLocal = sessionmaker(
 
 @pytest.fixture(autouse=True)
 def reset_database():
+    from app.services.job_queue import job_queue
+    from app.services.job_store import job_store
+
+    job_queue.stop_worker()
+    with job_queue._lock:
+        job_queue._jobs.clear()
+        job_queue._scheduled_job_ids.clear()
+    with sqlite3.connect(str(job_store.db_path)) as connection:
+        connection.execute("DELETE FROM jobs")
+
     Base.metadata.create_all(bind=engine)
     yield
+
+    job_queue.stop_worker()
+    with job_queue._lock:
+        job_queue._jobs.clear()
+        job_queue._scheduled_job_ids.clear()
+    with sqlite3.connect(str(job_store.db_path)) as connection:
+        connection.execute("DELETE FROM jobs")
     Base.metadata.drop_all(bind=engine)
 
 
