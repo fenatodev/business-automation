@@ -31,6 +31,7 @@ Adotar uma fronteira de acesso mínima e reversível para F1:
 11. Chaves inválidas ou ausentes recebem erro genérico e não expõem configuração, hash, Company existente ou detalhes internos.
 12. Revogação no F1 ocorre removendo o hash da configuração secreta e reiniciando/recarregando o processo. Revogação dinâmica fica adiada até existir necessidade operacional.
 13. A configuração secreta não entra no repositório nem em logs.
+14. Exceção operacional explícita para `/jobs`: `admin` pode executar somente retry global e cleanup global, inclusive jobs sem `company_id`. Isso não concede a `admin` permissão para listar jobs, consultar retries pendentes ou ler erros, nem acesso geral a dados tenant. Essas leituras ficam restritas a `operator` da própria Company.
 
 ## Formato de configuração
 
@@ -63,8 +64,11 @@ O nome exato da variável/configuração pode ser escolhido no WP, desde que:
 | criar/listar/ler Conversation | negado por padrão | somente própria Company |
 | criar/listar Message | negado por padrão | somente Conversation da própria Company |
 | agent-reply | negado por padrão | somente Conversation da própria Company |
+| listar jobs, pending retries e ler erro | negado | somente jobs da própria Company |
+| retry global de job | permitido | negado |
+| cleanup global de jobs concluídos/falhos | permitido | negado |
 
-Admin que precisar operar dados deve usar uma identidade `operator` explícita. Isso evita um bypass universal acidental.
+Admin que precisar de acesso geral a dados tenant deve usar uma identidade `operator` explícita. As permissões globais de retry e cleanup são exceções operacionais específicas e não permitem listar ou ler dados dos jobs.
 
 ## Semântica de erro
 
@@ -89,6 +93,9 @@ A implementação deve provar pelo menos:
 - mensagens e agent-reply não atravessam tenant via `conversation_id`;
 - operator não cria/lista Companies;
 - admin cria/lista Companies, mas não obtém dados tenant por consequência;
+- operator lista jobs, retries pendentes e erros somente da própria Company; IDs de outros tenants retornam 404;
+- admin não lista nem lê jobs, mas pode executar retry e cleanup globais; operator não pode executar essas mutações globais;
+- cleanup global afeta somente jobs concluídos/falhos elegíveis, inclusive sem `company_id`, e não altera jobs pendentes/em execução;
 - nenhum erro contém token/hash/configuração secreta.
 
 ## Não objetivos
@@ -100,7 +107,7 @@ Este ADR não introduz:
 - OAuth/OIDC;
 - JWT;
 - refresh token;
-- permissões granulares;
+- mecanismo genérico de permissões granulares;
 - portal;
 - SSO;
 - API keys persistidas em banco;
