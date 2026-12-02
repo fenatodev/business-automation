@@ -156,6 +156,7 @@ def test_cleanup_completed():
     q.execute_job(job.job_id, lambda: "ok", _async=False)
     # Set completed_at to old time
     from datetime import datetime, timezone, timedelta
+
     job.completed_at = datetime.now(timezone.utc) - timedelta(seconds=7200)
     removed = q.cleanup_completed(older_than_seconds=3600)
     assert removed == 1
@@ -250,4 +251,4 @@ def test_job_tenant_isolation(client, admin_headers, operator_a_headers, operato
         f"/operator/jobs/{job_id}",
         headers=operator_a_headers,
     )
-    assert res.status_code == 403
+    assert res.status_code == 404

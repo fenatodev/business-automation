@@ -164,35 +164,32 @@ concluída uma fase operacional ou habilitar efeitos reais.
 | F4 — primeiros clientes | Entrega repetível com o mesmo core | Sem fork, com isolamento, suporte e custo operacional conhecidos |
 | F5 — produto | Empacotamento guiado por demanda real | Repetibilidade e sustentabilidade demonstradas; SaaS é opcional |
 
-## Próximos work packages técnicos recomendados
+## Estado técnico recente
 
-Ordem baseada na auditoria de `main@459e3e0` (2026-12-01); são recomendações
-de desenvolvimento local, não novas decisões comerciais:
+Auditoria de continuidade em `main@30cf5e5` (2026-12-02):
 
-1. **WP-561 — Proteger `/jobs`.** Exigir identidade autenticada, derivar tenant
-   do contexto autenticado e cobrir listagem, retries, cleanup e leitura de
-   erros; `company_id` do cliente não pode conceder acesso. Exige testes
-   específicos e segunda revisão de segurança; não expor a rota antes disso.
-2. **WP-562 — Definir recuperação da fila após restart.** Caracterizar o
-   contrato pretendido para estados pendentes/em execução/falhos e então
-   decidir, com testes, se `load_all()` deve reidratar a fila. A persistência
-   SQLite existe, mas a reidratação não é chamada hoje; não alterar sem fechar
-   o contrato.
+- **WP-560 — Isolamento do JobStore em testes:** concluído e integrado pelo PR
+  [#560](https://github.com/fenatodev/business-automation/pull/560). Os testes
+  usam `JOB_STORE_DB_PATH` temporário e verificam que `data/jobs.db` não muda.
+- **WP-561 — Segurança de `/jobs`:** concluído e integrado pelo PR
+  [#564](https://github.com/fenatodev/business-automation/pull/564). Leituras
+  são restritas ao operador do tenant; retry e cleanup globais são exclusivos
+  de `admin`, conforme exceção no ADR 0003. A auto-revisão adversarial de Junie
+  foi autorizada somente para esse WP, não foi independente e não altera a regra
+  geral de segunda revisão para mudanças de alto risco.
+- **WP-562 — Recuperação da fila:** contrato e implementação deste pacote estão
+  registrados no [ADR 0004](architecture/adr/0004-job-recovery-and-replay.md).
+  Jobs `pending` só retomam automaticamente quando existe handler registrado e
+  a política de elegibilidade passa; `running` encontrado após restart vira
+  `failed` sem replay automático; tipos sem handler e jobs antigos sem marcador
+  de recovery permanecem inertes. Retry de tipos desconhecidos conserva o reset
+  para `pending`, sem execução automática.
 
-WP-560 foi concluído e integrado em `main` pelo PR [#560](https://github.com/fenatodev/business-automation/pull/560),
-com banco temporário para testes e regressão que verifica que `data/jobs.db`
-permanece intacto. A suíte ampla pode ser executada preservando esse isolamento.
-A investigação do contrato de WP-562 pode ocorrer em paralelo à preparação e
-revisão de segurança do WP-561; implementar os dois em pacotes separados.
-
-A inspeção do WP-562 confirmou um gate para qualquer reidratação ou reexecução:
-jobs `agent_reply` persistem mensagem, histórico e prompt no payload, enquanto
-`/jobs` não exige autenticação e serializa o `job.__dict__` completo. Recarregar
-o store no singleton poderia expor esses dados; reexecutar um job pendente após
-restart também pode repetir chamadas, pois o estado `running` não é persistido
-antes da execução e o handler atual é uma closure local. A definição do contrato
-pode avançar em paralelo, mas implementar recuperação exige primeiro fechar a
-autorização/isolamento do WP-561 e definir explicitamente retry/idempotência.
+A revisão de segurança de WP-562 também foi uma auto-revisão adversarial de Junie,
+explicitamente autorizada para este pacote; não é independente e não modifica a
+regra geral do repositório. O dispatcher atual é local ao processo: não usar
+múltiplos workers compartilhando o mesmo JobStore até existir claim distribuído.
+Nenhuma migration PostgreSQL ou operação com dados reais faz parte desses WPs.
 
 ### Issues e escopo
 

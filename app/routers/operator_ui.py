@@ -99,6 +99,9 @@ def create_job(
     """Create a new async job."""
     from app.services.job_queue import job_queue
 
+    if data.task_type == "agent_reply":
+        raise HTTPException(status_code=422, detail="Invalid task type")
+
     job = job_queue.create_job(
         task_type=data.task_type,
         company_id=identity.company_id,
@@ -120,8 +123,8 @@ def get_job_status(
     job = job_queue.get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    if job.company_id and job.company_id != identity.company_id:
-        raise HTTPException(status_code=403, detail="Access denied")
+    if job.company_id != identity.company_id:
+        raise HTTPException(status_code=404, detail="Job not found")
     return _job_to_response(job)
 
 
@@ -147,7 +150,7 @@ def _job_to_response(job) -> JobStatusResponse:
         task_type=job.task_type,
         status=job.status.value,
         result=job.result,
-        error=job.error,
+        error="Job failed" if job.status.value == "failed" and job.error else None,
         created_at=job.created_at.isoformat(),
         started_at=job.started_at.isoformat() if job.started_at else None,
         completed_at=job.completed_at.isoformat() if job.completed_at else None,
@@ -178,8 +181,8 @@ def retry_job(
     job = job_queue.get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    if job.company_id and job.company_id != identity.company_id:
-        raise HTTPException(status_code=403, detail="Access denied")
+    if job.company_id != identity.company_id:
+        raise HTTPException(status_code=404, detail="Job not found")
     try:
         job_queue.retry_job(job_id)
     except ValueError as exc:

@@ -144,6 +144,22 @@ def agent_reply(
     }
 
 
+def run_agent_reply(**payload):
+    from app.services.agent import generate_agent_reply
+    from app.routers.companies import _record_agent_call
+
+    reply = generate_agent_reply(
+        message=payload["message"],
+        history=payload["history"],
+        system_prompt=payload.get("system_prompt"),
+        temperature=payload.get("temperature"),
+        max_tokens=payload.get("max_tokens"),
+        model=payload.get("model"),
+    )
+    _record_agent_call(payload.get("_company_id"), success=True)
+    return reply
+
+
 @router.post("/conversations/{conversation_id}/agent-reply-async")
 def agent_reply_async(
     conversation_id: int,
@@ -206,25 +222,11 @@ def agent_reply_async(
             "max_tokens": effective_max_tokens,
             "model": effective_model,
             "_company_id": identity.company_id,
+            "_recovery_version": 1,
         },
     )
 
-    def _run_reply(payload):
-        from app.services.agent import generate_agent_reply
-        from app.routers.companies import _record_agent_call
-
-        reply = generate_agent_reply(
-            message=payload["message"],
-            history=payload["history"],
-            system_prompt=payload.get("system_prompt"),
-            temperature=payload.get("temperature"),
-            max_tokens=payload.get("max_tokens"),
-            model=payload.get("model"),
-        )
-        _record_agent_call(payload.get("_company_id"), success=True)
-        return reply
-
-    job_queue.execute_job(job.job_id, _run_reply, _async=True)
+    job_queue.execute_job(job.job_id, run_agent_reply, _async=True)
 
     return {
         "job_id": job.job_id,
