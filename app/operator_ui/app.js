@@ -179,6 +179,7 @@
     bearer = null;
     reviewEpoch += 1;
     briefEpoch += 1;
+    resetTaskSummary();
     $("briefs-load-status").textContent = "";
     $("briefs-load-retry").hidden = true;
     $("briefs-list").setAttribute("aria-busy", "false");
@@ -1691,6 +1692,7 @@
       try {
         await Promise.all([refreshList(null), refreshReviewQueue()]);
         $("workspace").hidden = false;
+        refreshTaskSummary().catch(() => {});
         $("access-status").textContent = "Conectado";
         $("access-status").classList.add("connected");
         $("connect-button").hidden = true;
@@ -5777,6 +5779,59 @@
   }
 
   let taskRefreshVersion = 0;
+  let taskSummaryRefreshVersion = 0;
+
+  const taskSummaryFields = {
+    "task-summary-queued": "queued",
+    "task-summary-running": "running",
+    "task-summary-succeeded": "succeeded",
+    "task-summary-failed": "failed",
+    "task-summary-overdue": "overdue_queued",
+    "task-summary-expired": "expired_running",
+  };
+
+  function resetTaskSummary() {
+    taskSummaryRefreshVersion += 1;
+    for (const id of Object.keys(taskSummaryFields)) $(id).textContent = "—";
+    $("task-summary").setAttribute("aria-busy", "false");
+    $("task-summary-status").textContent = "Resumo indisponível.";
+    $("task-summary-retry").hidden = true;
+  }
+
+  async function refreshTaskSummary() {
+    if (!bearer) return false;
+    const version = ++taskSummaryRefreshVersion;
+    const summaryElement = $("task-summary");
+    const status = $("task-summary-status");
+    summaryElement.setAttribute("aria-busy", "true");
+    status.textContent = "Atualizando resumo...";
+    $("task-summary-retry").hidden = true;
+
+    try {
+      const summary = await taskApi("/internal-tasks/summary");
+      if (version !== taskSummaryRefreshVersion) return false;
+      if (!summary || Object.values(taskSummaryFields).some(key =>
+        !Number.isInteger(summary[key]) || summary[key] < 0)) {
+        throw new Error("Task summary unavailable");
+      }
+      for (const [id, key] of Object.entries(taskSummaryFields)) {
+        $(id).textContent = String(summary[key]);
+      }
+      status.textContent = "";
+      return true;
+    } catch (error) {
+      if (version !== taskSummaryRefreshVersion) return false;
+      if (bearer) {
+        status.textContent = "Não foi possível atualizar o resumo. Os dados anteriores podem estar desatualizados.";
+        $("task-summary-retry").hidden = false;
+      }
+      return false;
+    } finally {
+      if (version === taskSummaryRefreshVersion) {
+        summaryElement.setAttribute("aria-busy", "false");
+      }
+    }
+  }
 
   async function refreshTasks() {
     if (!bearer) return false;
@@ -5878,6 +5933,7 @@
               await taskApi("/internal-tasks/" + task.id + "/retry", "POST");
               notify("Tarefa #" + task.id + " em retry.");
               await refreshTasks();
+              await refreshTaskSummary();
             } catch (e) {
               notify("Falha ao retry.", true);
             }
@@ -5909,6 +5965,11 @@
 
   $("tasks-refresh").addEventListener("click", () => {
     refreshTasks();
+    refreshTaskSummary();
+  });
+
+  $("task-summary-retry").addEventListener("click", () => {
+    withButton($("task-summary-retry"), () => refreshTaskSummary());
   });
 
   $("task-status-filter").addEventListener("change", () => {
@@ -6125,6 +6186,7 @@
         selectedTaskIds.clear();
         notify(result.retried + " tarefa(s) em retry. " + result.skipped.length + " ignorado(s).");
         await refreshTasks();
+        await refreshTaskSummary();
       } catch (e) {
         notify("Falha ao retry.", true);
       }

@@ -1,5 +1,14 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-569 — Resumo de saúde das tarefas internas no operador (05/12/2026)
+
+O painel do operador agora consome `GET /internal-tasks/summary` e exibe as
+contagens por estado, tarefas queued há mais de 24 horas e leases expirados.
+O resumo carrega ao conectar, pode ser atualizado separadamente da lista e
+reflete retries; falhas mostram texto genérico e retry explícito. Valores são
+limpos ao desconectar. A alteração reutiliza o endpoint existente e não inicia
+workers nem expõe payloads, mensagens ou detalhes internos.
+
 ## WP-568 — Precisão da documentação da fila de jobs (05/12/2026)
 
 O README agora descreve a persistência SQLite e a recuperação seletiva de jobs:

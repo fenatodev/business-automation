@@ -1260,6 +1260,17 @@
         </div>
         <p class="small">Tarefas sintéticas de processamento comercial com retry e retenção.</p>
 
+        <dl id="task-summary" class="task-summary" aria-label="Resumo de tarefas internas" aria-busy="false">
+          <div class="task-summary-item"><dt>Na fila</dt><dd id="task-summary-queued">—</dd></div>
+          <div class="task-summary-item"><dt>Em execução</dt><dd id="task-summary-running">—</dd></div>
+          <div class="task-summary-item"><dt>Concluídas</dt><dd id="task-summary-succeeded">—</dd></div>
+          <div class="task-summary-item"><dt>Falhas</dt><dd id="task-summary-failed">—</dd></div>
+          <div class="task-summary-item"><dt>Na fila há mais de 24h</dt><dd id="task-summary-overdue">—</dd></div>
+          <div class="task-summary-item"><dt>Leases expirados</dt><dd id="task-summary-expired">—</dd></div>
+        </dl>
+        <p id="task-summary-status" class="small" role="status" aria-live="polite">Resumo indisponível.</p>
+        <button id="task-summary-retry" type="button" class="secondary" aria-controls="task-summary" hidden>Tentar atualizar resumo</button>
+
         <div id="task-filters" class="task-filters" role="search" aria-label="Filtros de tarefas">
           <div class="task-filter-group">
             <label for="task-status-filter">Status</label>
