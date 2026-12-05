@@ -1626,6 +1626,27 @@ footer {
 .lead-status-unknown { background: #2a2a2a; color: #808080; }
 
 /* WP-120 — Internal tasks */
+.task-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.task-summary-item {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-alt);
+}
+.task-summary-item dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.task-summary-item dd {
+  margin: 4px 0 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
 .task-filters {
   display: flex;
   gap: 12px;

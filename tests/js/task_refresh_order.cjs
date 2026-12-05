@@ -10,7 +10,7 @@ function section(start, end) {
 const tick = () => new Promise(resolve => setImmediate(resolve));
 async function run(oldFails, newestFails, oldFirst, failedRequest) {
   const elements = new Map(), pending = [], renders = [];
-  let pages = 0;
+  let pages = 0, summaryRequests = 0;
   const context = {
     URLSearchParams, bearer: 'synthetic', taskOffset: 50, taskPageSize: 50,
     taskTotal: 101, selectedTaskIds: new Set([99]),
@@ -24,6 +24,11 @@ async function run(oldFails, newestFails, oldFirst, failedRequest) {
     },
     taskApi: (url, method = 'GET') => {
       assert.equal(method, 'GET');
+      if (url === '/internal-tasks/summary') {
+        summaryRequests++;
+        return Promise.resolve({queued: 0, running: 0, succeeded: 0, failed: 0,
+          overdue_queued: 0, expired_running: 0});
+      }
       return new Promise((resolve, reject) => pending.push({url, resolve, reject}));
     },
     renderTasks(tasks) {renders.push(tasks.map(row => row.id));},
@@ -38,6 +43,7 @@ async function run(oldFails, newestFails, oldFirst, failedRequest) {
   context.$('task-from-date').value = '2026-11-01';
   context.$('task-to-date').value = '2026-11-06';
   context.$('tasks-refresh').click();
+  assert.equal(summaryRequests, 1);
   context.$('task-search').value = 'new & sample';
   context.$('task-search').input();
   assert.equal(context.taskOffset, 0);
