@@ -1,5 +1,16 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-568 — Precisão da documentação da fila de jobs (05/12/2026)
+
+O README agora descreve a persistência SQLite e a recuperação seletiva de jobs:
+no ciclo de vida da API, somente tarefas pendentes elegíveis com handler
+registrado são despachadas; a recuperação de `agent_reply` exige payload
+versionado e validado, e jobs interrompidos em execução são marcados como
+falhos. A documentação também distingue consultas `/jobs` autenticadas e
+isoladas por tenant das mutações de retry/cleanup, que são operações globais
+restritas a admin. Mudança documental baseada no router, fila e testes; sem
+alterar comportamento, autorização ou persistência.
+
 ## WP-559 — Sessão isolável no handler de follow-up (26/11/2026)
 
 `handle_followup_job()` aceita uma sessão SQLAlchemy opcional para poder ser

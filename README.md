@@ -81,7 +81,7 @@ O projeto permanece em desenvolvimento local até concluir e estabilizar o escop
 - Conversation triage suggestion — `POST /conversations/{id}/suggest-triage` suggests next action for conversations;
 - Follow-up tasks — automatic follow-up task creation based on conversation context;
 - Scheduled jobs — cron-like periodic tasks for recurring operations;
-- SQLite-backed job records; queue rehydration after process restart is not implemented/verified;
+- Jobs are persisted in SQLite and rehydrated on startup; pending tasks run only when an eligible handler is registered. In the API lifecycle, recovery is limited to versioned, validated `agent_reply` jobs; interrupted running jobs are marked failed, not replayed;
 - Conversation escalation rules — automatic escalation based on response time and priority;
 - Auto-triage for conversations — AI suggests triage action when conversation is created;
 - Conversation favorites (WP-279) — toggle favorite (★/☆) on conversations with visual star button;
@@ -98,7 +98,7 @@ The useful part of this project is not the idea of "AI for business". It is the 
 | Engineering concern | Current approach |
 | --- | --- |
 | Domain modeling | Explicit Company, Opportunity, Lead, Customer, Conversation, Message, InternalTask entities. |
-| Tenant-aware data relationships | Authenticated domain routes enforce Company ownership; the `/jobs` router still lacks authentication and tenant authorization. |
+| Tenant-aware data relationships | Authenticated domain routes enforce Company ownership; `/jobs` reads require operator authentication and are tenant-scoped, while retry and cleanup mutations are admin-only global operations. |
 | Authentication | Bearer API keys with role-based access (admin, operator). |
 | API failure behavior | Missing resources and invalid ownership return explicit client errors. |
 | AI integration failure | Customer input preserved, failed agent output not fabricated, internal details not leaked. |
@@ -171,9 +171,9 @@ This is an active engineering project, not a production-ready SaaS.
 Known gaps include:
 
 - multi-tenant isolation needs production validation;
-- the `/jobs` router lacks authentication and tenant authorization and must not be treated as safe for operational exposure;
-- the job store writes to a versioned SQLite file by default, so full tests must wait until test isolation is fixed;
-- persisted job records are not rehydrated into the in-memory queue on startup;
+- `/jobs` reads are operator-authenticated and tenant-scoped; retry and cleanup are admin-only global mutations, and the API remains gated from public exposure;
+- the job store defaults to the versioned `data/jobs.db` unless `JOB_STORE_DB_PATH` is set; tests must use a temporary store and preserve the tracked database;
+- job recovery is selective: startup dispatches eligible pending jobs with registered handlers, while interrupted running jobs are marked failed; the API currently registers validated recovery only for versioned `agent_reply` jobs;
 - ERPNext integration is not yet implemented;
 - n8n workflow remains inactive pending authorization;
 - real backup with Restic is gated but not yet executed;
