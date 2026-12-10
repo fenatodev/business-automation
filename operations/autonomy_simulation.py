@@ -230,6 +230,7 @@ def restore_checkpoint(checkpoint: str, scenario: dict[str, Any]) -> dict[str, A
         if (
             not isinstance(subject, dict)
             or any(subject.get(field) != original[field] for field in _SUBJECT_FIELDS)
+            or not isinstance(subject.get("status"), str)
             or subject.get("status") not in {
                 "new", "qualified", "contacted", "permission_blocked", "opted_out", "human_review",
             }
