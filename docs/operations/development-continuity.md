@@ -1,5 +1,15 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-571 — Frescor do resumo de tarefas internas (10/12/2026)
+
+O resumo de saúde no operador agora informa a data/hora local e o timestamp ISO
+da última resposta válida. Falhas mantêm o último snapshot e a indicação de
+desatualização; desconectar limpa contagens e horário, e respostas atrasadas
+de uma sessão anterior não substituem o estado da sessão atual. Mudança limitada
+à UI e testes sintéticos, sem alterar API, autorização, tenant ou persistência.
+Validação: 4.134 testes passaram; `compileall`, `node --check`, `git diff --check`
+e `scripts/preflight.sh` passaram.
+
 ## WP-569 — Resumo de saúde das tarefas internas no operador (05/12/2026)
 
 O painel do operador agora consome `GET /internal-tasks/summary` e exibe as

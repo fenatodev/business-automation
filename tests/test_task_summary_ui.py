@@ -15,6 +15,7 @@ def test_internal_task_summary_markup_and_refresh_wiring():
         "task-summary",
         "task-summary-status",
         "task-summary-retry",
+        "task-summary-updated",
         "task-summary-queued",
         "task-summary-running",
         "task-summary-succeeded",
@@ -25,6 +26,7 @@ def test_internal_task_summary_markup_and_refresh_wiring():
         assert f'id="{element_id}"' in html
 
     assert 'id="task-summary-status" class="small" role="status" aria-live="polite"' in html
+    assert '<time id="task-summary-updated" datetime="">' in html
     assert 'id="task-summary-retry" type="button"' in html
     assert '"/internal-tasks/summary"' in js
     assert '$("task-summary-retry").addEventListener' in js
