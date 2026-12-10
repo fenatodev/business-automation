@@ -117,7 +117,27 @@ autorização, persistência ou integração externa.
 - Codex é opcional e temporário; **Junie deve continuar sem acesso à sessão ou memória do Codex**.
 - A aplicação comercial permanece sob gate explícito: não ativar workflows, publicar API nem enviar mensagens sem autorização.
 
-## Esteira local contínua autônoma
+## Desenvolvimento local por milestones
+
+Para desenvolvimento normal no PyCharm/Junie, usar
+[`scripts/development-milestone-task.md`](../../scripts/development-milestone-task.md).
+Ele orienta o agente a terminar um milestone vertical na mesma branch, sem
+limite artificial de arquivos ou sessões. Se a sessão acabar, registrar o
+progresso e retomar o mesmo milestone; não reiniciar a tarefa nem escolher a
+próxima automaticamente.
+
+Um milestone pode incluir alterações correlatas de API/UI, testes e
+documentação, desde que compartilhem um resultado e critérios de aceite.
+Dividir apenas por dependência real, decisão ainda aberta, aceite independente
+ou gate obrigatório de revisão. Uma branch/PR representa o milestone; sessões
+curtas e checkpoints não precisam virar WPs separados.
+
+Para continuar em outro computador, usar a mesma branch remota do milestone e
+ler seu spec, PR e diff antes de editar. Não copiar `.env`, banco operacional,
+credenciais ou arquivos privados; esses itens não são necessários para os
+testes locais isolados.
+
+## Supervisor CLI opcional
 
 `scripts/continuous-dev-loop.sh` executa WPs locais em sequência usando o
 executor configurado por ambiente; o prompt está em
@@ -125,6 +145,14 @@ executor configurado por ambiente; o prompt está em
 implementação, testes, commit/push da branch, abertura do PR, espera do CI e
 merge normal de PRs de baixo risco quando a revisão e as regras do GitHub
 permitem. Não requer uma confirmação humana entre esses PRs de baixo risco.
+
+Este supervisor é uma opção autônoma para um executor CLI compatível, não uma
+integração com o plugin Junie do PyCharm. Cada invocação é um processo de agente
+independente; o prompt agora seleciona um milestone vertical completo, mas o
+supervisor mantém seu próprio ciclo de PR/CI e pode mesclar PRs de baixo risco.
+Para o fluxo interativo no IDE, preferir o prompt de milestone acima; não
+iniciar o supervisor sobre o mesmo checkout/branch nem presumir compatibilidade
+com uma edição gratuita ou credenciais que não foram verificadas.
 
 O executor não faz merge: essa decisão cabe ao supervisor. O merge automático
 para em escopos protegidos, revisão obrigatória/solicitada, CI falho ou ausente,
@@ -196,7 +224,7 @@ instância em paralelo sobre o mesmo checkout.
 
 1. Usar somente o checkout/cwd fornecido pelo supervisor; verificar repositório, branch `main` e árvore de trabalho limpa. Não assumir caminhos de outro host nem sobrescrever trabalho anterior.
 2. Ler `AGENTS.md`, os specs das WPs e os PRs abertos antes de implementar.
-3. Uma tarefa focada por branch e PR; não desenvolver arquitetura paralela.
+3. Um milestone por branch e PR; pode atravessar várias sessões, sem desenvolver arquitetura paralela.
 4. `uv sync --frozen` em venv próprio do agente, sem assumir que `.venv` do worktree seja válido.
 5. Executar `uv run pytest -q`, `uv run python -m compileall -q app tests`, `git diff --check origin/main...HEAD`. Para migrações e concorrência, também testar PostgreSQL descartável.
 6. Apresentar evidência com contagem real, riscos, commits e próxima ação; não afirmar E2E PASS com testes unitários.

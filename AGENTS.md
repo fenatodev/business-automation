@@ -49,7 +49,9 @@ Os testes devem configurar `JOB_STORE_DB_PATH` para um banco temporário antes d
 
 - Fazer mudanças pequenas e focadas.
 - Não alterar comportamento fora do escopo solicitado.
-- Para work packages autorizados, usar o fluxo GitHub-first descrito abaixo; isso inclui commit e push da branch do WP sem nova confirmação.
+- Organizar o desenvolvimento em milestones verticais: um resultado coerente de produto/engenharia, incluindo os caminhos de código, testes e documentação diretamente necessários. Não impor limite de arquivos nem quebrar trabalho relacionado em WPs apenas para caber em uma sessão.
+- Um milestone pode atravessar várias sessões do agente. Retomar a mesma branch e o mesmo escopo até concluir ou encontrar um bloqueio real; não iniciar outro milestone automaticamente.
+- Para milestones autorizados, usar o fluxo GitHub-first descrito abaixo; isso inclui commit e push da branch sem nova confirmação.
 - Antes de grandes refatorações, analisar primeiro.
 
 ## Multi-tenancy, auth e exposição pública
@@ -149,16 +151,20 @@ Toda auditoria deve separar: (1) bloqueadores técnicos do desenvolvimento atual
 
 ## Prioridade de execução
 
-A ordem padrão de execução é:
+O GitHub é a fonte de verdade para código versionado, specs, branches, PRs e revisão; não é obrigatório que o agente de implementação seja remoto.
 
-1. **ChatGPT/GitHub primeiro** para tudo que puder ser resolvido apenas com o repositório remoto: análise, arquitetura, documentação, revisão, criação/edição de arquivos, branches, commits, PRs e merges autorizados.
-2. **Pi/local somente quando houver dependência local real**, como executar testes/comandos, acessar runtime/serviços locais, hardware, arquivos não versionados, ambiente privado, containers ou outra evidência que não esteja disponível pelo GitHub.
-3. Não criar work package para Pi apenas para delegar trabalho que pode ser concluído integralmente pelo GitHub.
-4. Quando Pi for necessário, ChatGPT prepara um WP pequeno e autossuficiente; Pi executa localmente e faz handoff pela branch remota conforme as regras abaixo.
+1. Usar o ambiente de desenvolvimento escolhido pelo responsável (incluindo IDE local e seu agente) para implementar e validar um milestone vertical completo quando isso melhorar continuidade ou depender do ambiente local.
+2. Usar ferramentas GitHub para trabalho que seja naturalmente remoto, revisão, CI e entrega rastreável.
+3. Reservar handoffs para Pi/Continue/Qwen para tarefas que realmente precisem desse ambiente ou agente; não fragmentar um milestone apenas para produzir mais WPs.
+4. Se uma sessão acabar antes do aceite, registrar o estado e continuar o mesmo milestone na mesma branch, sem recomeçar nem puxar automaticamente o próximo.
 
-O objetivo é minimizar tool calls remotas e trabalho local sem perder rastreabilidade, testes ou gates de segurança.
+Preservar rastreabilidade, testes, isolamento de dados e todos os gates de segurança independentemente do agente ou IDE.
 
 ## Contrato de handoff para Continue / Qwen 3.5 9B
+
+Este é um fluxo especializado para handoffs locais controlados; não é o padrão
+para desenvolvimento interativo em IDE. Para Junie/PyCharm, usar milestones
+verticais conforme [`scripts/development-milestone-task.md`](scripts/development-milestone-task.md).
 
 O **ChatGPT prepara, implementa e revisa no GitHub** o que não depende do
 computador. O **Continue com Qwen 3.5 9B** recebe apenas o **passo local mínimo
@@ -174,8 +180,9 @@ Se faltar GitHub, o arquivo, a revisão ou o SHA não conferir => **STOP**
 e relatório de falha, nunca inventar sucesso nem implementar substituto.
 
 **Ao preparar uma ficha local:**
-1. Limitar a **uma tarefa, um checkout, um resultado observável**. Preferir
-   até **3 comandos verificáveis**; se não couber, dividir antes do handoff.
+1. Limitar a **um milestone, um checkout, um resultado observável**. Os até
+   **3 comandos verificáveis** são uma preferência para handoffs estritamente
+   locais/de validação, não um limite de tamanho para implementação.
 2. Incluir **branch exata, repositório GitHub completo, paths literais,
    pré-condições, comandos prontos, saída esperada, proibições e STOP**.
 3. Não exigir que Qwen deduza diretórios, versões, URLs, stack, permissões
@@ -246,7 +253,7 @@ autenticação existente com `gh auth status`.
 - Inspecionar código real antes de assumir arquitetura.
 - Para mudanças maiores, propor plano antes de editar.
 - Preferir mudanças pequenas verificáveis.
-- Em work packages autorizados, criar checkpoint e push da branch do WP conforme `GitHub-first handoff` e `GitHub progress checkpoints`.
+- Em milestones autorizados, criar checkpoint e push da branch conforme `GitHub-first handoff` e `GitHub progress checkpoints`.
 - Não alterar arquivos fora do escopo apenas para “melhorar” o projeto.
 - Se um teste revelar um problema de comportamento existente, explicar antes de mudar esse comportamento.
 
@@ -259,12 +266,13 @@ Para cada work package autorizado:
 
 1. trabalhar em uma branch própria no formato `wp/<id>-<descricao-curta>`;
 2. se a sessão começar em `main`, criar a branch antes da primeira alteração;
-3. executar somente um WP por sessão;
-4. não carregar nem executar automaticamente o WP seguinte;
-5. validar o trabalho conforme este AGENTS.md;
-6. criar commit apenas com arquivos pertencentes ao WP;
-7. fazer push somente da branch do WP para `origin`;
-8. encerrar após o push e informar branch + commit.
+3. manter um milestone ativo por branch; ele pode atravessar várias sessões do agente;
+4. ao retomar, continuar a mesma branch e conferir o diff existente antes de editar;
+5. não iniciar outro milestone automaticamente antes de concluir ou bloquear o atual;
+6. validar o trabalho conforme este AGENTS.md;
+7. criar commits apenas com arquivos pertencentes ao milestone;
+8. fazer push somente da branch do milestone para `origin`;
+9. ao concluir, encerrar e informar branch + commit; se a sessão precisar pausar, registrar o ponto de retomada sem declarar o milestone concluído.
 
 O estado remoto da branch deve ser suficiente para revisão por GitHub. Não depender
 de copiar saída da CLI nem de acesso por Desktop Commander para o handoff normal.
@@ -363,12 +371,12 @@ Normal WP merges reviewed by ChatGPT are pre-authorized by the user. Releases, d
 
 ## Agent workflow and escalation
 
-- ChatGPT/GitHub é o executor padrão para trabalho que não dependa do ambiente local.
-- Pi é o executor local para tarefas que realmente exigem comandos, testes, runtime, hardware, arquivos locais ou serviços privados.
+- O responsável pode escolher o agente/IDE que melhor preserve continuidade; GitHub permanece como fonte de verdade e canal de revisão/entrega.
+- Pi é uma opção local quando a tarefa exigir comandos, runtime, hardware, arquivos não versionados ou serviços privados.
 - Codex/Astra pode ser usado para arquitetura ou segunda revisão de mudanças de maior risco/complexidade.
 - Não permitir que dois agentes editem simultaneamente o mesmo workspace/branch.
 
-Quando uma tarefa precisar de Pi, ela deve chegar como um WP pequeno, autocontido e limitado ao necessário. Pi não deve inventar arquitetura adjacente nem puxar automaticamente o próximo WP.
+Quando uma tarefa precisar de Pi, ela deve chegar como um milestone autocontido, com objetivo e aceite verificáveis, mas sem limite artificial de arquivos ou duração. Pi não deve inventar arquitetura adjacente nem puxar automaticamente o próximo milestone.
 
 Mudanças de alto risco exigem segunda revisão antes da execução/aplicação quando envolverem:
 - authentication ou authorization;
@@ -383,7 +391,7 @@ Mudanças de alto risco exigem segunda revisão antes da execução/aplicação 
 - production/deployment configuration;
 - correção de teste que altere comportamento existente da aplicação.
 
-Quando a dependência local for inevitável, Pi deve produzir evidência pela branch remota e parar. ChatGPT revisa pelo GitHub antes do próximo pacote. Se o WP estiver correto, o merge normal está pré-autorizado; release/deploy e operações sensíveis continuam dependendo de autorização específica.
+Quando a dependência local for inevitável, a evidência deve ficar na branch do mesmo milestone. Revisões obrigatórias continuam sendo gates antes de aplicar mudanças protegidas; o restante do milestone pode prosseguir somente dentro do escopo não bloqueado. Se o milestone estiver correto, o merge normal está pré-autorizado; release/deploy e operações sensíveis continuam dependendo de autorização específica.
 
 ## Product context
 

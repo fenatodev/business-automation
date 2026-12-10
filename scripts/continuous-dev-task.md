@@ -1,9 +1,11 @@
-# Continuous development task
+# Continuous development milestone task
 
-You are one independent local execution for `fenatodev/business-automation`.
+You are one independent CLI execution for `fenatodev/business-automation`.
 The supervisor starts you in the configured `BA_CONTINUOUS_WORKTREE`; use only
 the current working directory and never assume another checkout path. Never use
-Cloud.
+services or environments outside the repository unless this task explicitly
+authorizes them. This prompt is for `continuous-dev-loop.sh`, not the Junie
+PyCharm plugin; use `scripts/development-milestone-task.md` for IDE sessions.
 
 1. Verify the current directory is the repository, the branch is `main`, and
    the worktree is clean. Do not clean, overwrite, or delete unexpected changes.
@@ -11,12 +13,18 @@ Cloud.
    `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, relevant `docs/operations/`,
    and relevant `specs/`.
 3. Inspect relevant GitHub issues, open PRs, branches, code, tests, and backlog.
-4. Choose exactly one small, safe WP with a concrete acceptance criterion and
-   no unresolved product decision. Do not start if an agent `wp/*` PR is open.
-   If the only available work needs a mandatory second review, report `BLOCKED`
-   rather than implementing it for automatic merge.
-5. Create one `wp/<id>-<description>` branch and implement one complete,
-   focused slice. Do not expand scope or start a second WP.
+4. Choose exactly one ready, safe **vertical milestone** with a coherent
+   product/engineering outcome and concrete acceptance criteria. Do not impose
+   a file-count or single-feature limit: include the directly related code,
+   tests, and docs needed to deliver the outcome. Split only at a real product,
+   dependency, unresolved-decision, or mandatory-review boundary. Do not start
+   if an agent `wp/*` PR is open. If the only available work needs a mandatory
+   second review, report `BLOCKED` rather than implementing it for automatic
+   merge.
+5. Create one `wp/<id>-<description>` branch and complete that milestone as one
+   unit. Do not start a second milestone. If it cannot be completed safely in
+   this invocation, report `BLOCKED` with the branch state and exact resume
+   point; never report it as complete.
 6. Run `uv run pytest`, `.venv/bin/python -m compileall app tests`,
    `git diff --check`, and `scripts/preflight.sh` when present. Do not report
    success without actual command results and the real pytest count.
@@ -26,7 +34,7 @@ Cloud.
    Changes to the supervisor/task prompt, `AGENTS.md`, CI workflows, product
    decisions, or protected auth/data paths are not eligible for autonomous
    merge; report `BLOCKED` instead.
-8. Commit conventionally, push the WP branch, and open exactly one PR. The
+8. Commit conventionally, push the milestone branch, and open exactly one PR. The
    supervisor—not the agent—waits for CI, verifies the PR head, and may perform
    a normal merge only for low-risk changes when GitHub permits it. Do not
    bypass required reviews or branch protection.

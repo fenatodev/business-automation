@@ -210,7 +210,7 @@ Nenhuma migration PostgreSQL ou operação com dados reais faz parte desses WPs.
 - Não foi localizada issue aberta específica para o isolamento do `JobStore`
   ou a autorização de `/jobs`.
 
-Executar [work packages pequenos e autossuficientes](architecture/work-packages-v1.md), um por sessão. A arquitetura completa orienta o destino; cada implementação deve resolver um recorte verificável.
+Implementar [milestones verticais com aceite verificável](architecture/work-packages-v1.md), permitindo que um milestone coerente atravesse várias sessões na mesma branch. Dividir por fronteiras de produto, dependências reais ou gates de risco — não por limite artificial de arquivos ou de sessão.
 
 ## Histórico
 

@@ -2,7 +2,7 @@
 #
 # continuous-dev-loop.sh — Agent-agnostic continuous development supervisor.
 #
-# Runs one independent agent execution per safe work package. The agent may
+# Runs one independent agent execution per safe development milestone. The agent may
 # commit, push, and open a PR; this supervisor waits for CI and merges normal,
 # low-risk PRs. Protected scopes and unresolved gates stop for human review.
 # Logs stay outside the repository. Stop with /tmp/business-automation.stop.
@@ -25,7 +25,7 @@
 # report one of:
 #   PR_READY   — PR opened, ready for CI and merge
 #   BLOCKED    — blocking condition; stop the loop
-#   NO_SAFE_WP — no safe work package available; retry after backoff
+#   NO_SAFE_WP — no safe milestone available; retry after backoff
 #
 set -Eeuo pipefail
 
@@ -51,7 +51,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/continuous-dev-loop.sh [--once] [--dry-run]
 
-Runs one independent agent execution per safe work package. The agent may
+Runs one independent agent execution per safe development milestone. The agent may
 commit, push, and open a PR; the supervisor waits for CI and automatically
 merges normal, low-risk PRs. Protected scopes and unresolved gates stop for
 human review. Logs are written outside the repository.
@@ -73,7 +73,7 @@ Optional environment:
   BA_GH_BIN=gh                  GitHub CLI path
 
 Options:
-  --once     Process at most one WP; it can push/open/merge a PR before exiting
+  --once     Process at most one milestone; it can push/open/merge a PR before exiting
   --dry-run  Check local readiness and print the plan; no agent or GitHub mutation
   -h, --help Show this help
 
@@ -315,7 +315,7 @@ main() {
     [[ "$branch" == "main" ]] || { log "BLOCKED: dry-run expects main, found $branch"; exit 3; }
     log "DRY-RUN: local preflight passed for $WORKTREE on main"
     log "DRY-RUN: no fetch/pull, agent, PR, push, or merge was performed; logs were written to $RUN_LOG"
-    log "DRY-RUN: a full run can push/open one WP PR and merge it after successful CI if it is low risk and GitHub permits"
+    log "DRY-RUN: a full run can push/open one milestone PR and merge it after successful CI if it is low risk and GitHub permits"
     exit 0
   fi
   prepare_main || exit 3
@@ -324,7 +324,7 @@ main() {
     PR_READY)
       ;;
     NO_SAFE_WP)
-      log "NO_SAFE_WP: no safe package selected; retrying after backoff"
+      log "NO_SAFE_WP: no safe milestone selected; retrying after backoff"
       return 11
       ;;
     BLOCKED)
