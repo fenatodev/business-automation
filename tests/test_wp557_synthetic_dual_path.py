@@ -219,6 +219,17 @@ def test_checkpoint_rejects_foreign_or_tampered_state() -> None:
         })
 
 
+@pytest.mark.parametrize("invalid_status", [[], {}])
+def test_checkpoint_rejects_unhashable_subject_status(invalid_status: object) -> None:
+    scenario = load_scenario()
+    state = new_state(scenario)
+    key = next(iter(state["subjects"]))
+    state["subjects"][key]["status"] = invalid_status
+
+    with pytest.raises(SimulationInputError, match="checkpoint_subject_invalid"):
+        restore_checkpoint(serialize_checkpoint(state), scenario)
+
+
 def test_clock_is_derived_from_fixture_not_wall_time() -> None:
     state, _ = run_scenario()
     action = next(
