@@ -5793,6 +5793,8 @@
   function resetTaskSummary() {
     taskSummaryRefreshVersion += 1;
     for (const id of Object.keys(taskSummaryFields)) $(id).textContent = "—";
+    $("task-summary-updated").dateTime = "";
+    $("task-summary-updated").textContent = "ainda não disponível";
     $("task-summary").setAttribute("aria-busy", "false");
     $("task-summary-status").textContent = "Resumo indisponível.";
     $("task-summary-retry").hidden = true;
@@ -5817,6 +5819,9 @@
       for (const [id, key] of Object.entries(taskSummaryFields)) {
         $(id).textContent = String(summary[key]);
       }
+      const updatedAt = new Date();
+      $("task-summary-updated").dateTime = updatedAt.toISOString();
+      $("task-summary-updated").textContent = updatedAt.toLocaleString("pt-BR");
       status.textContent = "";
       return true;
     } catch (error) {
