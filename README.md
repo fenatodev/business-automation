@@ -199,7 +199,15 @@ Install the project with `uv` and run the test suite:
 uv run pytest
 ```
 
-Regras operacionais e validações do repositório estão em [AGENTS.md](AGENTS.md).
+O fluxo normal usa milestones verticais: um resultado completo com código,
+testes e documentação diretamente relacionados. Um milestone pode atravessar
+sessões e computadores na mesma branch; não há limite de arquivos nem
+necessidade de dividir a tarefa para cada sessão do agente. Para Junie no
+PyCharm, use [scripts/development-milestone-task.md](scripts/development-milestone-task.md).
+O supervisor CLI é opcional e tem ciclo autônomo separado; não é uma integração
+do plugin do PyCharm.
+
+Regras operacionais, gates e validações estão em [AGENTS.md](AGENTS.md).
 
 Consulte também:
 
