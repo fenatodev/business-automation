@@ -1,5 +1,13 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-572 — Validar tipo de status em checkpoints sintéticos (10/12/2026)
+
+`restore_checkpoint()` agora verifica que o status restaurado é texto antes de
+compará-lo ao conjunto de estados permitidos. Checkpoints com lista ou objeto
+como status são rejeitados com `SimulationInputError`, em vez de escapar como
+`TypeError`. Dois testes cobrem esses estados malformados; mudança restrita ao
+ensaio sintético offline, sem impacto na API, persistência ou operação real.
+
 ## WP-571 — Frescor do resumo de tarefas internas (10/12/2026)
 
 O resumo de saúde no operador agora informa a data/hora local e o timestamp ISO
