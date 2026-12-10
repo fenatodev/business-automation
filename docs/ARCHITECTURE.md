@@ -9,7 +9,7 @@ O cabeçalho de proposta da baseline registra seu estado na elaboração. A ado�
 ## Direção vigente
 
 - **Client 0 é a operação da própria empresa:** captar e qualificar oportunidades, vender, entregar projetos, cobrar, prestar suporte e medir resultados.
-- **Monólito modular inicialmente:** preservar o core horizontal e evoluir em pacotes pequenos, sem microserviços ou infraestrutura especulativa.
+- **Monólito modular inicialmente:** preservar o core horizontal e evoluir em milestones verticais verificáveis, sem microserviços ou infraestrutura especulativa.
 - **Core:** CRM, qualificação, conversas, regras reutilizáveis, coordenação de automações, configuração por empresa e contratos de integração.
 - **ERPNext:** back-office padrão inicial para funções maduras, como documentos comerciais, financeiro, cobrança e gestão convencional de projetos e suporte, conforme aderência validada. Evitar duplicação e definir um dono por dado.
 - **Cobrança de serviços no ciclo operacional:** pode começar com processo humano no back-office quando a operação for autorizada. Billing de SaaS, assinaturas self-service e cobrança por uso ficam para depois.
@@ -27,7 +27,7 @@ A implementação atual permanece aproveitável. Esta adoção documental não i
 
 - [Baseline completa](architecture/baseline-v1.md): fronteiras, ownership, operação, riscos e dívida técnica.
 - [Prioridades e roadmap detalhado](architecture/delivery-plan-v1.md): capacidades e gates de evolução.
-- [Work packages](architecture/work-packages-v1.md): preparação de sessões autossuficientes para Pi/Qwen.
+- [Milestones de desenvolvimento](architecture/work-packages-v1.md): unidade de entrega para IDEs locais e handoffs especializados.
 - [Roadmap vigente](ROADMAP.md): síntese de agora, preparação e adiamentos.
 - [Decisões](DECISIONS.md): adoção e histórico de substituições.
 

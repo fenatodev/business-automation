@@ -1,22 +1,25 @@
-# Architecture Baseline v1 — work packages para Pi/Qwen
+# Milestones de desenvolvimento e work packages locais
 
-Data: 2026-10-07. Proposta de execução posterior, **nenhum pacote autoriza implementação nesta tarefa**.
-Alvo de execução: Pi usando Qwen 3.5 9B, uma sessão por pacote. Esse modelo não altera o runtime Ollama da API.
+Esta diretriz substitui o tamanho de pacote proposto em 2026-10-07, que era voltado a sessões curtas de Pi/Qwen. Não altera o runtime Ollama da API.
 
-## 1. Unidade de trabalho e independência
+## 1. Unidade de trabalho
 
-Um pacote entrega um comportamento, contrato, teste de risco ou decisão pequena. Meta prática: 2–5 arquivos relevantes e poucos cenários de aceite; isso é limite de planejamento, não regra que force fragmentação ruim. Se leitura/edição ultrapassar uma sessão compreensível, dividir antes de executar. Migrations e segurança sempre passam pelo gate de review do AGENTS.
+O padrão de implementação é um **milestone vertical**: um resultado coerente de produto ou engenharia, com aceite observável, que pode incluir API/UI, persistência já autorizada, testes e documentação diretamente relacionados. Não há limite padrão de arquivos, número de commits ou sessões. Evitar dividir um fluxo em WPs mínimos apenas porque mudou o agente, a sessão ou o computador.
 
-Independência significa **autossuficiência de contexto e verificação**, não ausência de dependências técnicas. Não é possível proteger uma rota antes de existir um contrato de autenticação. A dependência deve ser satisfeita por código/contrato estável no checkout e copiada para a ficha, sem exigir que o agente leia a spec da sessão anterior.
+Dividir somente quando houver uma fronteira real: aceite independente, decisão de produto ainda aberta, gate obrigatório de revisão/segurança, dependência que precise estabilizar primeiro, ou risco/tamanho que torne inseguro validar tudo junto. Uma divisão não pode deixar comportamento parcialmente seguro exposto nem depender da memória de uma sessão anterior.
 
-Este arquivo é catálogo de planejamento. As linhas de trabalho futuro não são specs prontas para execução. Antes de uma sessão, o responsável por preparar o pacote deve:
+Um milestone pode atravessar várias sessões. Ao retomar, continuar na mesma branch, inspecionar o diff e usar a checklist/estado deixado pelo agente. A sessão pode terminar por limite de ferramenta; isso não encerra o milestone nem autoriza começar outro.
+
+**Work package (WP)** continua sendo a unidade de rastreabilidade GitHub: uma branch e, normalmente, um PR por milestone. Uma sessão local curta ou um checkpoint não precisa virar um novo WP/PR.
+
+Este arquivo é catálogo de planejamento. As linhas de trabalho futuro não são specs prontas para execução. Antes de iniciar um milestone, o responsável por prepará-lo deve:
 
 1. Conferir commit e estado do workspace; ler o código pertinente e AGENTS vigente.
 2. Resolver decisões abertas indispensáveis. Se faltarem, o pacote deve ser de decisão, não de implementação especulativa.
-3. Produzir **uma ficha completa**, copiando fatos/contratos necessários da baseline e do código atual, com exemplos sintéticos. A ficha deve caber em cerca de 1–3 páginas, como orçamento orientativo de contexto.
+3. Definir objetivo, aceite, limites e contexto indispensável. Uma ficha de 1–3 páginas é uma preferência de concisão, não um limite nem uma exigência para uso em IDE.
 4. Incluir caminhos/símbolos exatos, comportamento atual e proposto, invariantes, exemplos de erro, testes e exclusões. Nunca escrever apenas “conforme WP anterior”.
 5. Fazer preflight verificável: arquivos, símbolos, fixtures e contratos exigidos existem? Caso contrário, não começar alterações para compensar a dependência ausente.
-6. Entregar ao Pi apenas a ficha, AGENTS e a pequena lista de arquivos de entrada. Baseline e outros ADRs são material de preparação, não leitura obrigatória acumulativa por sessão.
+6. Para Continue/Qwen ou outra execução delegada, entregar a ficha e as referências necessárias. Para Junie/PyCharm, o agente pode usar o contexto do repositório e continuar na branch existente; não duplicar a baseline inteira no prompt.
 
 Não deixar pacote quebrado aguardando o seguinte. Ports/fakes podem ser entregues sem ativar integração. Feature parcialmente segura permanece inacessível/desabilitada até completar o gate; não chamar um endpoint isolado de “sistema seguro”. Um esquema aprovado e sua migration/teste de integridade podem precisar do mesmo pacote para manter consistência.
 
@@ -31,15 +34,17 @@ Copiar estes requisitos essenciais para **cada ficha emitida**, mesmo que pareç
 - Nenhum segredo, `.env`, dados reais, `.ai/`, dump ou artefato temporário entra no Git.
 - Pi sinaliza **“Codex review required”** antes de mudanças de auth/RBAC/tenant, schema/migrations, segurança, deploy, dependências importantes, grande refatoração ou correção que mude comportamento revelado por teste. Review é um gate, não outro agente editando simultaneamente.
 - Handoff de review, se solicitado, em `.ai/codex-review.md`, fora do Git; ficha deve conter conclusão pertinente do review, não depender da memória da conversa.
-- Inspecionar diff e registrar testes/limitações ao terminar. Política de commit/push deve constar da ficha e respeitar instrução da sessão. Nesta entrega: somente arquivos locais, sem commit, push, merge ou publicação.
+- Inspecionar diff e registrar testes/limitações ao terminar. Política de commit/push deve respeitar `AGENTS.md`; nenhuma ficha autoriza merge, deploy ou efeitos externos por si só.
 
-## 3. Catálogo de pacotes pequenos
+## 3. Catálogo de milestones
+
+Os IDs e linhas abaixo são capacidades candidatas para planejamento, não uma fila de WPs mínimos para executar um por vez. Agrupar itens diretamente relacionados em um milestone vertical quando compartilham dependências e aceite.
 
 Legenda de review: **D** = documental; **R** = exige Codex review antes da mudança arriscada. Dependências abaixo são condições do repositório/decisões a verificar, não documentos de sessões anteriores a carregar. Todos incluem o contrato comum acima quando forem emitidos como ficha.
 
 ### F0: decisões e documentação
 
-| ID | Entrega de uma sessão / arquivos candidatos | Pré-condição concreta | Aceite observável / fora do escopo |
+| ID | Resultado esperado do milestone / arquivos candidatos | Pré-condição concreta | Aceite observável / fora do escopo |
 | --- | --- | --- | --- |
 | D01 | Revisar apenas `docs/CLIENT0_FLOW.md`: uma oferta, fonte, responsáveis e exceções | Respostas comerciais fornecidas pelo responsável; copiar na ficha | Fluxo permite registrar venda/perda, entrega e cobrança manual; sem código ou preços inventados |
 | D02 | ADR de ownership do primeiro handoff | Gatilho e registro ERP escolhidos; campos/instância candidatos informados | Matriz campo→dono, direção e conflito; Company≠Customer≠Company ERP; sem adapter |
@@ -50,7 +55,7 @@ Legenda de review: **D** = documental; **R** = exige Codex review antes da mudan
 
 ### F1: dados, segurança e recuperação
 
-| ID | Entrega de uma sessão / arquivos candidatos | Pré-condição concreta | Aceite observável / fora do escopo |
+| ID | Resultado esperado do milestone / arquivos candidatos | Pré-condição concreta | Aceite observável / fora do escopo |
 | --- | --- | --- | --- |
 | F01 | Caracterizar conversão existente em `tests/test_api.py` | Endpoint atual `/leads/{id}/convert`; fixture SQLite preservada | Conversão preserva company/lead, marca won e rejeita repetição; não mudar regra comercial |
 | F02 | Testar HTTP de `app/services/agent.py` em arquivo de testes próprio | Função/AgentServiceError atuais | Fake HTTP cobre timeout, erro HTTP, JSON inválido, conteúdo não string e sucesso; sem provider real/refatoração |
@@ -72,11 +77,11 @@ Legenda de review: **D** = documental; **R** = exige Codex review antes da mudan
 | F18 R | Configuração de execução privada e smoke test | Artefato executável, bind/rede/recursos aprovados | Banco não exposto à rede pública; readiness e reinício testados no ambiente isolado; sem release real |
 | F19 | Logs mínimos e correlation ID | Contrato de sanitização aprovado, um fluxo escolhido | IDs propagados e erro útil sem conteúdo/credenciais; sem instalar stack de observabilidade |
 
-F07, F12, F14 e F15 são **famílias**, não um ticket que acumula todas as variantes. Cada ficha leva sufixo e escopo fechado, por exemplo `F12-leads`. Se F09/F10 exceder uma sessão devido ao mecanismo escolhido, preparar fichas menores de storage, sessão ou bootstrap com gates explícitos; não entregar auth incompleta como liberada para uso.
+F07, F12, F14 e F15 são **famílias**, não um ticket que acumula todas as variantes. Cada ficha leva sufixo e escopo fechado, por exemplo `F12-leads`. Milestones de F09/F10 podem atravessar várias sessões; dividir storage, sessão ou bootstrap somente por uma dependência ou gate real, e não entregar auth incompleta como liberada para uso.
 
 ### F2: operação assistida com o mínimo de software
 
-| ID | Entrega de uma sessão / arquivos candidatos | Pré-condição concreta | Aceite observável / fora do escopo |
+| ID | Resultado esperado do milestone / arquivos candidatos | Pré-condição concreta | Aceite observável / fora do escopo |
 | --- | --- | --- | --- |
 | O01 D | Template sintético de uma oferta/diagnóstico | Oferta escolhida, campos/aceite fornecidos | Entradas, exclusões, aceite, suporte e custos a preencher; sem catálogo de preços real no Git |
 | O02 D | Checklist proposta→aceite→projeto→cobrança | Ownership e processo escolhidos | Versão aceita, responsáveis, exceções e referência de recebível rastreáveis; sem desenvolver ERP |
@@ -91,7 +96,7 @@ Modelo de Opportunity, se necessário, exige um pacote de decisão e subsequente
 
 ### F3: adapters e automação confiável
 
-| ID | Entrega de uma sessão / arquivos candidatos | Pré-condição concreta | Aceite observável / fora do escopo |
+| ID | Resultado esperado do milestone / arquivos candidatos | Pré-condição concreta | Aceite observável / fora do escopo |
 | --- | --- | --- | --- |
 | I01 | Port/fake de um comando ERP | Contrato de ownership, payload e erros resolvido | Mesmo input/resultado em testes sintéticos; zero rede e dependência de ERP; sem alterar conversão |
 | I02 R | Adapter HTTP do comando com servidor falso | Port disponível; API/campos/permissões da versão ERP verificados | Timeout, validação, auth e resultado unknown mapeados; sem chamada à instância real |
@@ -113,7 +118,7 @@ Adapters com efeitos externos exigem review de segurança e autorização espec�
 
 ### F4/F5: repetibilidade, com gatilho de uso
 
-| ID | Entrega de uma sessão | Pré-condição concreta | Aceite / exclusões |
+| ID | Resultado esperado do milestone | Pré-condição concreta | Aceite / exclusões |
 | --- | --- | --- | --- |
 | P01 D | Checklist de onboarding/offboarding | Oferta e instalação validadas no Client 0 | Configuração, acesso, backup, treinamento e revogação; sem portal |
 | P02 R | Teste negativo de isolamento de um recurso adicional | Segundo tenant sintético e recurso definido | Leitura/escrita/exportação/jobs conforme escopo negados entre tenants; sem alegação global de segurança |
@@ -170,7 +175,7 @@ git diff --check
 Não depender de memória da sessão; não incluir segredos/dados reais.>
 ```
 
-## 5. Exemplo preenchido de pacote pequeno
+## 5. Exemplo preenchido de pacote focado
 
 **WP F02: caracterizar falhas HTTP do serviço de agente, sem refatorar.**
 
@@ -194,12 +199,12 @@ Aceite:
 
 Validar: `uv run pytest`, `.venv/bin/python -m compileall app tests`, `git diff --check`. Banco isolado apenas. Se teste revelar comportamento existente inesperado, explicar e emitir outro pacote com review antes de corrigi-lo. Encerrar com diff e resultado atual. A ficha de execução deve explicitar política Git; não herdar autorização de push desta proposta.
 
-Este exemplo ilustra a escala desejada: a sessão recebe contrato completo de um arquivo e seus limites; não precisa ler o projeto arquitetural inteiro nem a spec de outro pacote.
+Este exemplo é intencionalmente estreito: caracteriza falhas de um adapter sem refatorá-lo e serve como exemplo de contrato de aceite. Não define o tamanho padrão de milestones de produto.
 
-## 6. Revisão e encerramento de sessão
+## 6. Revisão e encerramento de milestone
 
-Cada pacote conclui com pequeno registro: resultado, commit-base, arquivos alterados, comandos/resultados, aceite demonstrado, limitações e dependências que agora existem. O próximo pacote é preparado contra o **código resultante**, não a narrativa anterior.
+Cada milestone conclui com registro de resultado, commit-base, arquivos alterados, comandos/resultados, aceite demonstrado, limitações e dependências que agora existem. Se uma sessão terminar antes do aceite, registrar o que foi feito, o que falta, os testes executados e o próximo passo concreto; a próxima sessão continua o **mesmo milestone** contra o código resultante.
 
 Quando um gate de segurança/schema/deploy impedir execução, Pi deve pedir o review exigido com escopo concreto e evidência, sem alargar o pacote ou operar produção para “descobrir”. Revisão Codex não autoriza automaticamente migrations reais, publicação ou ações externas; essas dependem da instrução da tarefa.
 
-Pacotes de documentação e caracterização podem ser executados isoladamente. Pacotes de implementação devem entrar um por sessão e, se necessário, várias sessões independentes por família. A arquitetura pode ser ampla; o contexto de execução deve continuar pequeno e verificável.
+Mudanças de documentação/caracterização também podem compor milestones maiores quando formam um resultado coerente. O contexto deve continuar claro e verificável; isso é obtido com objetivo, aceite, checklist e gates explícitos, não impondo sessões ou diffs artificialmente pequenos.
