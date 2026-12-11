@@ -1,5 +1,62 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-575 — Atualizar o resumo de capacidades do README (11/12/2026)
+
+O README agora registra os endpoints de analytics de leads, oportunidades e
+conversas, a criação agendada e deduplicada de follow-ups para oportunidades
+estagnadas e os limites do ensaio sintético com checkpoints. As descrições foram
+conferidas no código e não afirmam validação comercial real. Mudança somente
+documental, sem alterar API, segurança, persistência ou integrações.
+
+## WP-574 — Consistência do estado derivado em checkpoints sintéticos (11/12/2026)
+
+`restore_checkpoint()` reconstrói o estado esperado a partir dos eventos
+sintéticos consumidos até o relógio do checkpoint e compara o snapshot completo.
+Isso rejeita contadores, estado de subjects, auditoria e ações simuladas
+adulterados; o checkpoint inicial e a retomada válida continuam suportados.
+Quatro regressões foram adicionadas. Validação: 4.143 testes passaram;
+compilação, `git diff --check` e `scripts/preflight.sh` passaram.
+Escopo restrito ao simulador offline, testes e documentação; não autentica
+checkpoints nem comprova enforcement em produção.
+
+## WP-573 — Consistência do ledger em checkpoints sintéticos (10/12/2026)
+
+`restore_checkpoint()` agora verifica se o cursor corresponde ao relógio do
+cenário e se as listas de eventos processados/falhados correspondem ao prefixo
+consumido. O estado inicial legítimo, ainda antes de processar eventos da hora
+zero, continua restaurável. Testes cobrem chave de evento futuro, relógio
+adiantado e restauração inicial. Alteração restrita ao simulador offline WP-557,
+sem impacto na API, autorização, tenant, banco ou operação real. Validação:
+4.139 testes passaram; `compileall`, `git diff --check` e `scripts/preflight.sh`
+passaram.
+
+## WP-572 — Validar tipo de status em checkpoints sintéticos (10/12/2026)
+
+`restore_checkpoint()` agora verifica que o status restaurado é texto antes de
+compará-lo ao conjunto de estados permitidos. Checkpoints com lista ou objeto
+como status são rejeitados com `SimulationInputError`, em vez de escapar como
+`TypeError`. Dois testes cobrem esses estados malformados; mudança restrita ao
+ensaio sintético offline, sem impacto na API, persistência ou operação real.
+
+## WP-571 — Frescor do resumo de tarefas internas (10/12/2026)
+
+O resumo de saúde no operador agora informa a data/hora local e o timestamp ISO
+da última resposta válida. Falhas mantêm o último snapshot e a indicação de
+desatualização; desconectar limpa contagens e horário, e respostas atrasadas
+de uma sessão anterior não substituem o estado da sessão atual. Mudança limitada
+à UI e testes sintéticos, sem alterar API, autorização, tenant ou persistência.
+Validação: 4.134 testes passaram; `compileall`, `node --check`, `git diff --check`
+e `scripts/preflight.sh` passaram.
+
+## WP-569 — Resumo de saúde das tarefas internas no operador (05/12/2026)
+
+O painel do operador agora consome `GET /internal-tasks/summary` e exibe as
+contagens por estado, tarefas queued há mais de 24 horas e leases expirados.
+O resumo carrega ao conectar, pode ser atualizado separadamente da lista e
+reflete retries; falhas mostram texto genérico e retry explícito. Valores são
+limpos ao desconectar. A alteração reutiliza o endpoint existente e não inicia
+workers nem expõe payloads, mensagens ou detalhes internos.
+
 ## WP-568 — Precisão da documentação da fila de jobs (05/12/2026)
 
 O README agora descreve a persistência SQLite e a recuperação seletiva de jobs:
@@ -108,7 +165,27 @@ autorização, persistência ou integração externa.
 - Codex é opcional e temporário; **Junie deve continuar sem acesso à sessão ou memória do Codex**.
 - A aplicação comercial permanece sob gate explícito: não ativar workflows, publicar API nem enviar mensagens sem autorização.
 
-## Esteira local contínua autônoma
+## Desenvolvimento local por milestones
+
+Para desenvolvimento normal no PyCharm/Junie, usar
+[`scripts/development-milestone-task.md`](../../scripts/development-milestone-task.md).
+Ele orienta o agente a terminar um milestone vertical na mesma branch, sem
+limite artificial de arquivos ou sessões. Se a sessão acabar, registrar o
+progresso e retomar o mesmo milestone; não reiniciar a tarefa nem escolher a
+próxima automaticamente.
+
+Um milestone pode incluir alterações correlatas de API/UI, testes e
+documentação, desde que compartilhem um resultado e critérios de aceite.
+Dividir apenas por dependência real, decisão ainda aberta, aceite independente
+ou gate obrigatório de revisão. Uma branch/PR representa o milestone; sessões
+curtas e checkpoints não precisam virar WPs separados.
+
+Para continuar em outro computador, usar a mesma branch remota do milestone e
+ler seu spec, PR e diff antes de editar. Não copiar `.env`, banco operacional,
+credenciais ou arquivos privados; esses itens não são necessários para os
+testes locais isolados.
+
+## Supervisor CLI opcional
 
 `scripts/continuous-dev-loop.sh` executa WPs locais em sequência usando o
 executor configurado por ambiente; o prompt está em
@@ -116,6 +193,14 @@ executor configurado por ambiente; o prompt está em
 implementação, testes, commit/push da branch, abertura do PR, espera do CI e
 merge normal de PRs de baixo risco quando a revisão e as regras do GitHub
 permitem. Não requer uma confirmação humana entre esses PRs de baixo risco.
+
+Este supervisor é uma opção autônoma para um executor CLI compatível, não uma
+integração com o plugin Junie do PyCharm. Cada invocação é um processo de agente
+independente; o prompt agora seleciona um milestone vertical completo, mas o
+supervisor mantém seu próprio ciclo de PR/CI e pode mesclar PRs de baixo risco.
+Para o fluxo interativo no IDE, preferir o prompt de milestone acima; não
+iniciar o supervisor sobre o mesmo checkout/branch nem presumir compatibilidade
+com uma edição gratuita ou credenciais que não foram verificadas.
 
 O executor não faz merge: essa decisão cabe ao supervisor. O merge automático
 para em escopos protegidos, revisão obrigatória/solicitada, CI falho ou ausente,
@@ -187,7 +272,7 @@ instância em paralelo sobre o mesmo checkout.
 
 1. Usar somente o checkout/cwd fornecido pelo supervisor; verificar repositório, branch `main` e árvore de trabalho limpa. Não assumir caminhos de outro host nem sobrescrever trabalho anterior.
 2. Ler `AGENTS.md`, os specs das WPs e os PRs abertos antes de implementar.
-3. Uma tarefa focada por branch e PR; não desenvolver arquitetura paralela.
+3. Um milestone por branch e PR; pode atravessar várias sessões, sem desenvolver arquitetura paralela.
 4. `uv sync --frozen` em venv próprio do agente, sem assumir que `.venv` do worktree seja válido.
 5. Executar `uv run pytest -q`, `uv run python -m compileall -q app tests`, `git diff --check origin/main...HEAD`. Para migrações e concorrência, também testar PostgreSQL descartável.
 6. Apresentar evidência com contagem real, riscos, commits e próxima ação; não afirmar E2E PASS com testes unitários.
