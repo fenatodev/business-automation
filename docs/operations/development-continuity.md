@@ -1,5 +1,13 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-575 — Atualizar o resumo de capacidades do README (11/12/2026)
+
+O README agora registra os endpoints de analytics de leads, oportunidades e
+conversas, a criação agendada e deduplicada de follow-ups para oportunidades
+estagnadas e os limites do ensaio sintético com checkpoints. As descrições foram
+conferidas no código e não afirmam validação comercial real. Mudança somente
+documental, sem alterar API, segurança, persistência ou integrações.
+
 ## WP-574 — Consistência do estado derivado em checkpoints sintéticos (11/12/2026)
 
 `restore_checkpoint()` reconstrói o estado esperado a partir dos eventos
