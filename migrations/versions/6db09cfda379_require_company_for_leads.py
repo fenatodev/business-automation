@@ -1,15 +1,14 @@
-"""require company for leads
+'''require company for leads
 
 Revision ID: 6db09cfda379
 Revises: 4749a8ea474b
 Create Date: 2026-08-31 21:11:45.377345
 
-"""
+'''
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
-
 
 revision: str = "6db09cfda379"
 down_revision: Union[str, Sequence[str], None] = "4749a8ea474b"
@@ -18,7 +17,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    """Backfill legacy leads before requiring a company."""
+    '''Backfill legacy leads before requiring a company.'''
     bind = op.get_bind()
 
     leads = sa.table(
@@ -68,19 +67,19 @@ def upgrade() -> None:
             .values(company_id=legacy_company_id)
         )
 
-    op.alter_column(
-        "leads",
-        "company_id",
-        existing_type=sa.INTEGER(),
-        nullable=False,
-    )
+    with op.batch_alter_table('leads') as batch_op:
+        batch_op.alter_column(
+            "company_id",
+            existing_type=sa.INTEGER(),
+            nullable=False,
+        )
 
 
 def downgrade() -> None:
-    """Restore company_id nullability without rewriting migrated data."""
-    op.alter_column(
-        "leads",
-        "company_id",
-        existing_type=sa.INTEGER(),
-        nullable=True,
-    )
+    '''Restore company_id nullability without rewriting migrated data.'''
+    with op.batch_alter_table('leads') as batch_op:
+        batch_op.alter_column(
+            "company_id",
+            existing_type=sa.INTEGER(),
+            nullable=True,
+        )
