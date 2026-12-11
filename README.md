@@ -89,6 +89,11 @@ O projeto permanece em desenvolvimento local até concluir e estabilizar o escop
 - Opportunity context in message suggestion (WP-281) — `POST /conversations/suggest-message` accepts `opportunity_id`;
 - AI-assisted lead status suggestion (WP-282) — `POST /leads/{id}/suggest-status` suggests next status;
 - Opportunity context in UI message suggestion (WP-283) — opp-conv-suggest sends opportunity_id;
+- Lead analytics — conversion rate and average time-to-convert, plus breakdowns by status and source;
+- Opportunity analytics — pipeline-stage metrics, win rate by source, and reactivation suggestions for lost opportunities;
+- Conversation analytics — status/channel/sender breakdowns and an SLA view of conversations awaiting response;
+- Scheduled follow-up integration — enabled company configuration can create deduplicated internal tasks for stale opportunities;
+- Offline synthetic rehearsal — checkpoint restore replays the synthetic event prefix to validate derived state; it does not contact external systems or validate real-client outcomes;
 - Pytest coverage includes happy paths, invalid relationships, agent-service failures, tenant isolation, and UI contracts; obtain the current test count by running the suite when safe.
 
 ## Engineering case study
