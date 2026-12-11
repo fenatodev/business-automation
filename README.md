@@ -209,6 +209,11 @@ testes e documentação diretamente relacionados. Um milestone pode atravessar
 sessões e computadores na mesma branch; não há limite de arquivos nem
 necessidade de dividir a tarefa para cada sessão do agente. Para Junie no
 PyCharm, use [scripts/development-milestone-task.md](scripts/development-milestone-task.md).
+Se a branch atual já foi integrada, inicie outra baseada em `origin/main`; não
+é necessário que `main` esteja livre em outra worktree. A mensagem inicial
+recomendada é: “Leia `scripts/development-milestone-task.md`, identifique se
+devo retomar um milestone aberto ou iniciar outro a partir de `origin/main` e
+continue sem aplicar o preflight do supervisor CLI.”
 O supervisor CLI é opcional e tem ciclo autônomo separado; não é uma integração
 do plugin do PyCharm.
 
