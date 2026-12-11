@@ -221,6 +221,33 @@ def restore_checkpoint(checkpoint: str, scenario: dict[str, Any]) -> dict[str, A
         or state["metrics"]["state_transitions"] != len(state["audit"])
     ):
         raise SimulationInputError("checkpoint_state_invalid")
+    expected_cursor = sum(
+        1 for event in scenario["events"] if event["at_hour"] <= state["clock_hour"]
+    )
+    if state["event_cursor"] != expected_cursor and not (
+        state["clock_hour"] == 0 and state["event_cursor"] == 0
+    ):
+        raise SimulationInputError("checkpoint_state_invalid")
+    expected_processed_keys = []
+    expected_failed_keys = []
+    processed_keys = set()
+    failed_keys = set()
+    for event in scenario["events"][:state["event_cursor"]]:
+        event_key = _subject_key(event["tenant_ref"], event["event_id"])
+        if event_key in processed_keys:
+            continue
+        if event.get("fail_once"):
+            if event_key not in failed_keys:
+                failed_keys.add(event_key)
+                expected_failed_keys.append(event_key)
+            continue
+        processed_keys.add(event_key)
+        expected_processed_keys.append(event_key)
+    if (
+        state["processed_event_keys"] != expected_processed_keys
+        or state["failed_event_keys"] != expected_failed_keys
+    ):
+        raise SimulationInputError("checkpoint_state_invalid")
     scenario_subjects = {
         _subject_key(item["tenant_ref"], item["opportunity_ref"]): item
         for item in scenario["subjects"]
