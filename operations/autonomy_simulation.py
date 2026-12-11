@@ -269,6 +269,11 @@ def restore_checkpoint(checkpoint: str, scenario: dict[str, Any]) -> dict[str, A
             )
         ):
             raise SimulationInputError("checkpoint_subject_invalid")
+    expected_state = new_state(scenario)
+    if state["clock_hour"] > 0 or state["event_cursor"] > 0:
+        advance_to(expected_state, scenario, state["clock_hour"])
+    if serialize_checkpoint(state) != serialize_checkpoint(expected_state):
+        raise SimulationInputError("checkpoint_state_invalid")
     return state
 
 
