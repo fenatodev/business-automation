@@ -42,3 +42,14 @@ follow-up de oportunidade estagnada e intake inbound na fila de revisão.
 - `.venv/bin/python -m compileall app tests` e `git diff --check`: PASS.
 - Avisos não bloqueantes existentes: depreciação Starlette/httpx e membro ZIP
   duplicado no teste de recuperação.
+
+## Ajuste do CI (11/12/2026)
+
+A primeira execução do workflow parou antes dos testes: `apt-get update` tentou
+atualizar todos os repositórios configurados no runner e
+`packages.microsoft.com` respondeu HTTP 403. O job agora limita a atualização e
+a instalação do Restic ao `ubuntu.sources` assinado do Ubuntu 24.04, exigindo
+que esse arquivo inclua `universe`. Erros do repositório Ubuntu ou ausência do
+Restic continuam falhando explicitamente; não há fallback inseguro nem
+alteração em host/serviço do usuário. A validação desta correção depende do
+próximo CI hospedado do PR.

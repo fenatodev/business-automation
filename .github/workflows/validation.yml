@@ -35,8 +35,20 @@ jobs:
       - name: Install Restic on disposable GitHub runner (NO USER HOST)
         run: |
           if ! command -v restic >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends restic
+            ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+            if [[ ! -r "$ubuntu_sources" ]] ||
+              ! grep -Eq '^URIs: https?://[^[:space:]]*ubuntu\.com/' "$ubuntu_sources" ||
+              ! grep -q '^Components:.*universe' "$ubuntu_sources"; then
+              echo "::error::Expected signed Ubuntu 24.04 sources with universe for Restic."
+              exit 1
+            fi
+            apt_options=(
+              -o "Dir::Etc::sourcelist=$ubuntu_sources"
+              -o "Dir::Etc::sourceparts=-"
+              -o "APT::Get::List-Cleanup=0"
+            )
+            sudo apt-get "${apt_options[@]}" update -qq
+            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends restic
           fi
           restic version
 
