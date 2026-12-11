@@ -262,6 +262,27 @@ def test_checkpoint_rejects_clock_ahead_of_event_cursor() -> None:
         restore_checkpoint(json.dumps(checkpoint), scenario)
 
 
+@pytest.mark.parametrize("tampered_field", ["metrics", "audit", "actions", "subjects"])
+def test_checkpoint_rejects_tampered_derived_state(tampered_field: str) -> None:
+    scenario = load_scenario()
+    state = new_state(scenario)
+    advance_to(state, scenario, scenario["duration_hours"])
+    checkpoint = json.loads(serialize_checkpoint(state))
+
+    if tampered_field == "metrics":
+        checkpoint["metrics"]["permission_blocks"] += 1
+    elif tampered_field == "audit":
+        checkpoint["audit"][0]["outcome"] = "unverified_outcome"
+    elif tampered_field == "actions":
+        checkpoint["simulated_actions"].append({"action": "real_message_sent"})
+    else:
+        subject = next(iter(checkpoint["subjects"].values()))
+        subject["contacts_by_channel"][subject["channel"]] = 999
+
+    with pytest.raises(SimulationInputError, match="checkpoint_state_invalid"):
+        restore_checkpoint(json.dumps(checkpoint), scenario)
+
+
 def test_clock_is_derived_from_fixture_not_wall_time() -> None:
     state, _ = run_scenario()
     action = next(

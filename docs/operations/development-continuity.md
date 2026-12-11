@@ -1,5 +1,16 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-574 — Consistência do estado derivado em checkpoints sintéticos (11/12/2026)
+
+`restore_checkpoint()` reconstrói o estado esperado a partir dos eventos
+sintéticos consumidos até o relógio do checkpoint e compara o snapshot completo.
+Isso rejeita contadores, estado de subjects, auditoria e ações simuladas
+adulterados; o checkpoint inicial e a retomada válida continuam suportados.
+Quatro regressões foram adicionadas. Validação: 4.143 testes passaram;
+compilação, `git diff --check` e `scripts/preflight.sh` passaram.
+Escopo restrito ao simulador offline, testes e documentação; não autentica
+checkpoints nem comprova enforcement em produção.
+
 ## WP-573 — Consistência do ledger em checkpoints sintéticos (10/12/2026)
 
 `restore_checkpoint()` agora verifica se o cursor corresponde ao relógio do
