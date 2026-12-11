@@ -219,6 +219,13 @@ def test_checkpoint_rejects_foreign_or_tampered_state() -> None:
         })
 
 
+def test_initial_checkpoint_can_be_restored_before_first_event() -> None:
+    scenario = load_scenario()
+    state = new_state(scenario)
+
+    assert restore_checkpoint(serialize_checkpoint(state), scenario) == state
+
+
 @pytest.mark.parametrize("invalid_status", [[], {}])
 def test_checkpoint_rejects_unhashable_subject_status(invalid_status: object) -> None:
     scenario = load_scenario()
@@ -228,6 +235,31 @@ def test_checkpoint_rejects_unhashable_subject_status(invalid_status: object) ->
 
     with pytest.raises(SimulationInputError, match="checkpoint_subject_invalid"):
         restore_checkpoint(serialize_checkpoint(state), scenario)
+
+
+def test_checkpoint_rejects_processed_key_for_event_after_cursor() -> None:
+    scenario = load_scenario()
+    state = new_state(scenario)
+    advance_to(state, scenario, scenario["checkpoint_hour"])
+    checkpoint = json.loads(serialize_checkpoint(state))
+    future_event = scenario["events"][checkpoint["event_cursor"]]
+    future_key = f'{future_event["tenant_ref"]}::{future_event["event_id"]}'
+    assert future_key not in checkpoint["processed_event_keys"]
+    checkpoint["processed_event_keys"].append(future_key)
+
+    with pytest.raises(SimulationInputError, match="checkpoint_state_invalid"):
+        restore_checkpoint(json.dumps(checkpoint), scenario)
+
+
+def test_checkpoint_rejects_clock_ahead_of_event_cursor() -> None:
+    scenario = load_scenario()
+    state = new_state(scenario)
+    advance_to(state, scenario, scenario["checkpoint_hour"])
+    checkpoint = json.loads(serialize_checkpoint(state))
+    checkpoint["clock_hour"] = scenario["events"][checkpoint["event_cursor"]]["at_hour"]
+
+    with pytest.raises(SimulationInputError, match="checkpoint_state_invalid"):
+        restore_checkpoint(json.dumps(checkpoint), scenario)
 
 
 def test_clock_is_derived_from_fixture_not_wall_time() -> None:

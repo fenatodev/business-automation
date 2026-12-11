@@ -1,5 +1,16 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-573 — Consistência do ledger em checkpoints sintéticos (10/12/2026)
+
+`restore_checkpoint()` agora verifica se o cursor corresponde ao relógio do
+cenário e se as listas de eventos processados/falhados correspondem ao prefixo
+consumido. O estado inicial legítimo, ainda antes de processar eventos da hora
+zero, continua restaurável. Testes cobrem chave de evento futuro, relógio
+adiantado e restauração inicial. Alteração restrita ao simulador offline WP-557,
+sem impacto na API, autorização, tenant, banco ou operação real. Validação:
+4.139 testes passaram; `compileall`, `git diff --check` e `scripts/preflight.sh`
+passaram.
+
 ## WP-572 — Validar tipo de status em checkpoints sintéticos (10/12/2026)
 
 `restore_checkpoint()` agora verifica que o status restaurado é texto antes de
