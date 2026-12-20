@@ -1,5 +1,22 @@
 # Continuidade do desenvolvimento — Codex ou Junie
 
+## WP-577 — Ensaio sintético integrado de recuperação e inbound (11/12/2026)
+
+Implementado na branch `wp/577-synthetic-dual-path-api-e2e`, baseada em
+`origin/main@8cc2a7d`. O teste integrado cria oportunidade sintética pela API,
+executa o handler de follow-up com SQLite de teste e verifica tarefa persistida,
+deduplicação, inbound pendente e replay idempotente via API. Nenhuma mensagem,
+aprovação ou chamada externa foi executada. Validação: 4.144 testes passaram;
+`compileall` e `git diff --check` passaram. O WP cobre a lacuna entre o simulador
+offline WP-557 e esses dois componentes reais, sem alegar validação operacional.
+Detalhes na [`spec do WP-577`](../../specs/wp-577-synthetic-dual-path-api-e2e.md).
+
+O primeiro CI falhou antes dos testes porque `apt-get update` consultou um
+repositório Microsoft que respondeu HTTP 403 ao instalar Restic no runner
+descartável. O workflow foi ajustado para usar somente o índice oficial Ubuntu
+24.04 com `universe` nessa instalação, sem ignorar erros de assinatura. A
+correção depende de novo CI hospedado; até passar, o PR continua sem merge.
+
 ## WP-575 — Atualizar o resumo de capacidades do README (11/12/2026)
 
 O README agora registra os endpoints de analytics de leads, oportunidades e
