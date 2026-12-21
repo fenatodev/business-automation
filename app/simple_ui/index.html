@@ -179,8 +179,34 @@
           </div>
         </div>
 
-        <div class="conversas-list" id="lista-conversas">
-          <div class="empty-state">Nenhuma conversa ainda.</div>
+        <div class="conversas-wrapper">
+          <div class="conversas-list-col">
+            <div class="conversas-list" id="lista-conversas">
+              <div class="empty-state">Nenhuma conversa ainda.</div>
+            </div>
+          </div>
+
+          <div class="conversa-chat-col" id="conversa-chat-col">
+            <div class="chat-empty">
+              <div class="chat-empty-icon">💬</div>
+              <p>Selecione uma conversa para começar a conversar</p>
+            </div>
+            <div class="conv-active-chat" id="conv-active-chat" style="display:none;">
+              <div class="conv-header">
+                <h3 id="conv-active-nome">Conversa</h3>
+                <span id="conv-active-status" class="status-pill status-open">Aberta</span>
+              </div>
+              <div class="conv-messages" id="conv-messages">
+                <div class="ia-message ia-bot">Olá! Como posso ajudar você hoje?</div>
+              </div>
+              <div class="conv-input-area">
+                <form id="form-conversa" onsubmit="app.enviarMensagemConversa(event); return false;">
+                  <input type="text" id="input-conversa" placeholder="Digite sua mensagem..." required>
+                  <button type="submit" class="btn-primary">Enviar</button>
+                </form>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

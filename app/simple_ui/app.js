@@ -111,6 +111,23 @@ const app = {
         }
       });
     }
+
+    // Conversa ativa - formulário de envio
+    const formConversa = document.getElementById('form-conversa');
+    if (formConversa) {
+      formConversa.addEventListener('submit', (e) => this.enviarMensagemConversa(e));
+    }
+
+    // Conversa ativa - Enter no input
+    const inputConversa = document.getElementById('input-conversa');
+    if (inputConversa) {
+      inputConversa.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.enviarMensagemConversa(e);
+        }
+      });
+    }
   },
 
   // ===== TEMA =====
@@ -673,8 +690,56 @@ const app = {
       this.conversaAtivaId = convId;
       this.carregarConversas();
       this.renderizarConversa(convId, messages);
+      // Mostrar o chat ativo na seção de conversas
+      const chatCol = document.getElementById('conversa-chat-col');
+      const chatEmpty = document.querySelector('.chat-empty');
+      const chatActive = document.getElementById('conv-active-chat');
+      const convNome = document.getElementById('conv-active-nome');
+      if (chatCol && chatEmpty && chatActive && convNome) {
+        chatEmpty.style.display = 'none';
+        chatActive.style.display = 'flex';
+        convNome.textContent = 'Conversa #' + convId;
+      }
     } catch (erro) {
       console.error('Erro ao abrir conversa:', erro);
+    }
+  },
+
+  async enviarMensagemConversa(e) {
+    e.preventDefault();
+    if (!this.conversaAtivaId) return;
+    const input = document.getElementById('input-conversa');
+    const texto = input.value.trim();
+    if (!texto) return;
+
+    try {
+      // Adicionar mensagem do usuário localmente
+      const container = document.getElementById('conv-messages');
+      const div = document.createElement('div');
+      div.className = 'ia-message ia-usuario';
+      div.textContent = texto;
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+      input.value = '';
+
+      // Chamar a IA para responder
+      const resposta = await this.chamarAPI(`/conversations/${this.conversaAtivaId}/agent-reply`, 'POST', {
+        content: texto
+      });
+
+      const divBot = document.createElement('div');
+      divBot.className = 'ia-message ia-bot';
+      divBot.textContent = resposta.reply || 'Desculpe, não consegui processar.';
+      container.appendChild(divBot);
+      container.scrollTop = container.scrollHeight;
+    } catch (erro) {
+      console.error('Erro ao enviar mensagem:', erro);
+      const container = document.getElementById('conv-messages');
+      const divBot = document.createElement('div');
+      divBot.className = 'ia-message ia-bot';
+      divBot.textContent = 'Assistente indisponível no momento. Tente novamente mais tarde.';
+      container.appendChild(divBot);
+      container.scrollTop = container.scrollHeight;
     }
   },
 
