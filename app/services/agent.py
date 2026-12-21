@@ -278,6 +278,199 @@ class OllamaProvider(AgentProvider):
         }
 
 
+class LlamaCppProvider(AgentProvider):
+    """llama.cpp server-based agent provider (OpenAI-compatible API)."""
+
+    def __init__(
+        self,
+        base_url: str | None = None,
+        default_model: str | None = None,
+    ):
+        self.base_url = base_url or settings.ollama_url
+        self.default_model = default_model or settings.ollama_model
+
+    def _build_messages(
+        self,
+        system_prompt: str,
+        history: list[dict],
+        user_message: str,
+    ) -> list[dict]:
+        messages = [{"role": "system", "content": system_prompt}]
+        role_map = {
+            "customer": "user",
+            "agent": "assistant",
+            "human": "assistant",
+            "system": "system",
+        }
+        for item in history:
+            messages.append(
+                {
+                    "role": role_map.get(item["sender_type"], "user"),
+                    "content": item["content"],
+                }
+            )
+        messages.append({"role": "user", "content": user_message})
+        return messages
+
+    def _chat(
+        self,
+        messages: list[dict],
+        model: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> str:
+        model_name = model or self.default_model
+        body: dict[str, object] = {
+            "model": model_name,
+            "messages": messages,
+            "stream": False,
+        }
+        if temperature is not None:
+            body["temperature"] = temperature
+        if max_tokens is not None:
+            body["max_tokens"] = max_tokens
+
+        try:
+            response = httpx.post(
+                f"{self.base_url}/v1/chat/completions",
+                json=body,
+                timeout=600,
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            if model and model != self.default_model:
+                body["model"] = self.default_model
+                try:
+                    response = httpx.post(
+                        f"{self.base_url}/v1/chat/completions",
+                        json=body,
+                        timeout=600,
+                    )
+                    response.raise_for_status()
+                except httpx.HTTPError as fallback_exc:
+                    raise AgentServiceError("llama.cpp request failed") from fallback_exc
+            else:
+                raise AgentServiceError("llama.cpp request failed") from exc
+
+        try:
+            data = response.json()
+            content = data["choices"][0]["message"]["content"]
+        except (ValueError, KeyError, TypeError, IndexError) as exc:
+            raise AgentServiceError("Invalid llama.cpp response") from exc
+
+        if not isinstance(content, str):
+            raise AgentServiceError("Invalid llama.cpp response")
+        return content
+
+    def generate_reply(
+        self,
+        message: str,
+        history: list[dict],
+        system_prompt: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        model: str | None = None,
+    ) -> str:
+        prompt = system_prompt or _DEFAULT_SYSTEM_PROMPT
+        messages = self._build_messages(prompt, history, message)
+        return self._chat(messages, model=model, temperature=temperature, max_tokens=max_tokens)
+
+    def summarize(
+        self,
+        history: list[dict],
+        model: str | None = None,
+    ) -> dict:
+        messages = [{"role": "system", "content": _SUMMARY_SYSTEM_PROMPT}]
+        role_map = {
+            "customer": "user",
+            "agent": "assistant",
+            "human": "assistant",
+            "system": "system",
+        }
+        for item in history:
+            messages.append(
+                {
+                    "role": role_map.get(item["sender_type"], "user"),
+                    "content": item["content"],
+                }
+            )
+        messages.append({"role": "user", "content": "Resuma a conversa acima."})
+
+        content = self._chat(messages, model=model)
+
+        try:
+            parsed = _json.loads(content)
+            if isinstance(parsed, dict):
+                return {
+                    "summary": parsed.get("summary", content),
+                    "key_points": parsed.get("key_points", []),
+                    "action_items": parsed.get("action_items", []),
+                }
+        except _json.JSONDecodeError:
+            pass
+
+        return {
+            "summary": content,
+            "key_points": [],
+            "action_items": [],
+        }
+
+    def health_check(self) -> dict:
+        try:
+            response = httpx.get(
+                f"{self.base_url}/v1/models",
+                timeout=5,
+            )
+            response.raise_for_status()
+            return {
+                "provider": "llama.cpp",
+                "status": "healthy",
+                "details": {"base_url": self.base_url},
+            }
+        except (httpx.HTTPError, httpx.TimeoutException) as exc:
+            return {
+                "provider": "llama.cpp",
+                "status": "unhealthy",
+                "details": {"error": str(exc)},
+            }
+
+    def suggest_triage(self, history: list[dict]) -> dict:
+        messages = [{"role": "system", "content": _TRIAGE_SYSTEM_PROMPT}]
+        role_map = {
+            "customer": "user",
+            "agent": "assistant",
+            "human": "assistant",
+            "system": "system",
+        }
+        for item in history:
+            messages.append(
+                {
+                    "role": role_map.get(item["sender_type"], "user"),
+                    "content": item["content"],
+                }
+            )
+        messages.append({"role": "user", "content": "Sugira a próxima ação de triagem."})
+
+        content = self._chat(messages)
+
+        try:
+            parsed = _json.loads(content)
+            if isinstance(parsed, dict):
+                return {
+                    "next_action": parsed.get("next_action", "follow_up"),
+                    "confidence": float(parsed.get("confidence", 0.5)),
+                    "reason": parsed.get("reason", "Análise automática"),
+                }
+        except (_json.JSONDecodeError, ValueError):
+            pass
+
+        return {
+            "next_action": "follow_up",
+            "confidence": 0.5,
+            "reason": content[:200] if content else "Análise automática",
+        }
+
+
 class NoopProvider(AgentProvider):
     """No-op provider that returns placeholder responses (for testing/fallback)."""
 
@@ -343,21 +536,19 @@ def get_provider(name: str | None = None) -> AgentProvider:
 def _ensure_default_provider() -> None:
     """Ensure default providers are registered.
 
-    If Ollama is unavailable, fall back to NoopProvider as the default
-    so that the API still returns 200 with placeholder responses instead
-    of 503 on every call.
+    Uses NoopProvider as default for instant responses (no timeout),
+    keeps LlamaCppProvider and OllamaProvider registered for when a
+    local AI model is available and the user wants to use it.
     """
     if not _available_providers:
+        llamacpp = LlamaCppProvider()
         ollama = OllamaProvider()
         noop = NoopProvider()
+        register_provider("llamacpp", llamacpp)
         register_provider("ollama", ollama)
         register_provider("noop", noop)
-        # Check if Ollama is reachable; use NoopProvider as default if not
-        health = ollama.health_check()
-        if health.get("status") == "healthy":
-            register_provider("default", ollama)
-        else:
-            register_provider("default", noop)
+        # NoopProvider is the default so the API never hangs waiting for AI
+        register_provider("default", noop)
 
 
 # ---------------------------------------------------------------------------

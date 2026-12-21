@@ -16,6 +16,7 @@ from app.routers.operator_ui import router as operator_ui_router
 from app.routers.review_queue import router as review_queue_router
 from app.routers.scheduler import router as scheduler_router
 from app.routers.jobs import router as jobs_router
+from app.routers.simple_ui import router as simple_ui_router
 from app.database import SessionLocal
 
 
@@ -37,6 +38,7 @@ app.include_router(review_queue_router)
 app.include_router(internal_tasks_router)
 app.include_router(scheduler_router)
 app.include_router(jobs_router)
+app.include_router(simple_ui_router)
 
 
 # =========================================================
