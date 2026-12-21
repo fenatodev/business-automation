@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Business Automation - Painel da Empresa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/simple/styles.css">
+</head>
+<body>
+  <!-- ===== TELA DE LOGIN ===== -->
+  <div id="login-screen" class="screen active">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-icon">🚀</div>
+        <h1>Business Automation</h1>
+        <p>Automação simples para o seu negócio</p>
+      </div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="email">E-mail da empresa</label>
+          <input type="email" id="email" placeholder="empresa@exemplo.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Senha</label>
+          <input type="password" id="password" placeholder="••••••••" required>
+        </div>
+
+        <button type="submit" class="btn-primary btn-block">Entrar no painel</button>
+
+        <p class="login-help">
+          Primeira vez? <a href="#" id="show-register">Criar minha empresa</a>
+        </p>
+      </form>
+
+      <div id="error-msg" class="error-msg" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- ===== TELA DE CADASTRO DE EMPRESA ===== -->
+  <div id="register-screen" class="screen">
+    <div class="register-card">
+      <div class="register-header">
+        <button type="button" id="back-to-login" class="btn-back">← Voltar</button>
+        <h2>Criar sua empresa</h2>
+        <p>Preencha para começar a usar o sistema</p>
+      </div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label for="reg-nome-empresa">Nome da empresa</label>
+          <input type="text" id="reg-nome-empresa" placeholder="Ex: Buffet do João" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-nicho">Tipo de negócio</label>
+          <select id="reg-nicho" required>
+            <option value="">Escolha uma opção</option>
+            <option value="buffet">Buffet / Churrasco / Eventos</option>
+            <option value="clinica">Clínica / Consultório</option>
+            <option value="loja">Loja / Comércio</option>
+            <option value="servico">Serviços (eletricista, encanador, etc.)</option>
+            <option value="outro">Outro tipo de negócio</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-email">E-mail de contato</label>
+          <input type="email" id="reg-email" placeholder="contato@empresa.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-telefone">WhatsApp</label>
+          <input type="tel" id="reg-telefone" placeholder="(11) 99999-9999" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-senha">Criar senha</label>
+          <input type="password" id="reg-senha" placeholder="Mínimo 6 caracteres" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-confirmar-senha">Confirmar senha</label>
+          <input type="password" id="reg-confirmar-senha" placeholder="Repita a senha" required>
+        </div>
+
+        <button type="submit" class="btn-primary btn-block">Criar empresa e entrar</button>
+      </form>
+
+      <div id="reg-error-msg" class="error-msg" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- ===== PAINEL PRINCIPAL ===== -->
+  <div id="dashboard-screen" class="screen" style="display:none;">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">🚀</div>
+        <div>
+          <div class="brand-name" id="sidebar-nome-empresa">Minha Empresa</div>
+          <div class="brand-plan" id="sidebar-plano">Plano: Inicial</div>
+        </div>
+      </div>
+
+      <ul class="sidebar-menu">
+        <li class="menu-item active" data-section="dashboard">
+          <span class="menu-icon">📊</span>
+          <span class="menu-label">Visão Geral</span>
+        </li>
+        <li class="menu-item" data-section="leads">
+          <span class="menu-icon">👥</span>
+          <span class="menu-label">Novos Contatos</span>
+          <span class="menu-badge" id="badge-leads">0</span>
+        </li>
+        <li class="menu-item" data-section="conversas">
+          <span class="menu-icon">💬</span>
+          <span class="menu-label">Conversas</span>
+          <span class="menu-badge" id="badge-conversas">0</span>
+        </li>
+        <li class="menu-item" data-section="vendas">
+          <span class="menu-icon">💰</span>
+          <span class="menu-label">Vendas em Andamento</span>
+          <span class="menu-badge" id="badge-vendas">0</span>
+        </li>
+        <li class="menu-item" data-section="ia">
+          <span class="menu-icon">🤖</span>
+          <span class="menu-label">Assistente IA</span>
+        </li>
+        <li class="menu-item" data-section="configuracoes">
+          <span class="menu-icon">⚙️</span>
+          <span class="menu-label">Configurações</span>
+        </li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <button type="button" id="btn-sair" class="btn-sair">Sair</button>
+      </div>
+    </nav>
+
+    <!-- Conteúdo principal -->
+    <main class="main-content">
+      <header class="main-header">
+        <h1 id="page-title">Visão Geral</h1>
+        <div class="user-area">
+          <span class="user-name" id="user-name">Operador</span>
+          <button type="button" id="btn-notificacoes" class="btn-notificacoes">🔔</button>
+        </div>
+      </header>
+
+      <!-- Seção: Visão Geral -->
+      <section id="section-dashboard" class="content-section active">
+        <div class="welcome-banner">
+          <h2>Olá, <span id="nome-usuario">Operador</span>! 👋</h2>
+          <p>Aqui está o resumo do seu negócio hoje.</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card stat-leads">
+            <div class="stat-icon">👥</div>
+            <div class="stat-info">
+              <div class="stat-number" id="stat-leads-total">0</div>
+              <div class="stat-label">Novos contatos este mês</div>
+            </div>
+          </div>
+
+          <div class="stat-card stat-conversas">
+            <div class="stat-icon">💬</div>
+            <div class="stat-info">
+              <div class="stat-number" id="stat-conversas-total">0</div>
+              <div class="stat-label">Conversas ativas</div>
+            </div>
+          </div>
+
+          <div class="stat-card stat-vendas">
+            <div class="stat-icon">💰</div>
+            <div class="stat-info">
+              <div class="stat-number" id="stat-vendas-total">R$ 0</div>
+              <div class="stat-label">Em negociação</div>
+            </div>
+          </div>
+
+          <div class="stat-card stat-concluidos">
+            <div class="stat-icon">✅</div>
+            <div class="stat-info">
+              <div class="stat-number" id="stat-concluidos-total">0</div>
+              <div class="stat-label">Vendas concluídas</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-actions">
+          <h3>Ações rápidas</h3>
+          <div class="actions-grid">
+            <button type="button" class="action-btn" onclick="app.navegarPara('leads')">
+              <span class="action-icon">➕</span>
+              <span>Adicionar novo contato</span>
+            </button>
+            <button type="button" class="action-btn" onclick="app.navegarPara('conversas')">
+              <span class="action-icon">💬</span>
+              <span>Ver todas as conversas</span>
+            </button>
+            <button type="button" class="action-btn" onclick="app.navegarPara('vendas')">
+              <span class="action-icon">📋</span>
+              <span>Ver vendas em andamento</span>
+            </button>
+            <button type="button" class="action-btn" onclick="app.navegarPara('ia')">
+              <span class="action-icon">🤖</span>
+              <span>Pedir sugestão da IA</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="recent-activity">
+          <h3>Atividade recente</h3>
+          <div id="activity-list" class="activity-list">
+            <div class="activity-empty">Nenhuma atividade recente ainda.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seção: Leads / Contatos -->
+      <section id="section-leads" class="content-section">
+        <div class="section-header">
+          <h2>Novos Contatos</h2>
+          <button type="button" class="btn-primary" onclick="app.abrirModalLead()">+ Novo contato</button>
+        </div>
+
+        <div class="table-wrapper">
+          <table id="tabela-leads">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Telefone</th>
+                <th>Interesse</th>
+                <th>Status</th>
+                <th>Data</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-leads">
+              <tr><td colspan="6" class="empty-state">Nenhum contato cadastrado ainda.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Seção: Conversas -->
+      <section id="section-conversas" class="content-section">
+        <div class="section-header">
+          <h2>Conversas</h2>
+          <div class="search-box">
+            <input type="text" id="busca-conversas" placeholder="Buscar contato...">
+          </div>
+        </div>
+
+        <div class="conversas-list" id="lista-conversas">
+          <div class="empty-state">Nenhuma conversa ainda.</div>
+        </div>
+      </section>
+
+      <!-- Seção: Vendas -->
+      <section id="section-vendas" class="content-section">
+        <div class="section-header">
+          <h2>Vendas em Andamento</h2>
+          <button type="button" class="btn-primary" onclick="app.abrirModalVenda()">+ Nova venda</button>
+        </div>
+
+        <div class="vendas-kanban">
+          <div class="kanban-coluna">
+            <h4>📋 Novo contato</h4>
+            <div class="kanban-cards" id="kanban-novo"></div>
+          </div>
+          <div class="kanban-coluna">
+            <h4>💬 Em conversa</h4>
+            <div class="kanban-cards" id="kanban-conversa"></div>
+          </div>
+          <div class="kanban-coluna">
+            <h4>📄 Proposta enviada</h4>
+            <div class="kanban-cards" id="kanban-proposta"></div>
+          </div>
+          <div class="kanban-coluna">
+            <h4>✅ Fechado</h4>
+            <div class="kanban-cards" id="kanban-fechado"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seção: Assistente IA -->
+      <section id="section-ia" class="content-section">
+        <div class="ia-chat">
+          <div class="ia-header">
+            <h2>🤖 Assistente IA</h2>
+            <p>Peça sugestões de resposta, triagem de leads ou ideias de negócio.</p>
+          </div>
+
+          <div class="ia-messages" id="ia-messages">
+            <div class="ia-message ia-bot">
+              Olá! Sou seu assistente de negócios. Posso ajudar com:
+              <ul>
+                <li>Sugerir respostas para clientes</li>
+                <li>Qualificar novos leads</li>
+                <li>Criar propostas comerciais</li>
+                <li>Ideias para melhorar suas vendas</li>
+              </ul>
+              O que você precisa hoje?
+            </div>
+          </div>
+
+          <div class="ia-input-area">
+            <input type="text" id="input-ia" placeholder="Digite sua pergunta...">
+            <button type="button" class="btn-primary" onclick="app.enviarParaIA()">Enviar</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seção: Configurações -->
+      <section id="section-configuracoes" class="content-section">
+        <div class="section-header">
+          <h2>Configurações da Empresa</h2>
+        </div>
+
+        <div class="config-grid">
+          <div class="config-card">
+            <h3>📝 Dados da empresa</h3>
+            <form id="form-config-empresa">
+              <div class="form-group">
+                <label>Nome da empresa</label>
+                <input type="text" id="cfg-nome" required>
+              </div>
+              <div class="form-group">
+                <label>Tipo de negócio</label>
+                <select id="cfg-nicho" required>
+                  <option value="buffet">Buffet / Churrasco / Eventos</option>
+                  <option value="clinica">Clínica / Consultório</option>
+                  <option value="loja">Loja / Comércio</option>
+                  <option value="servico">Serviços</option>
+                  <option value="outro">Outro</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>WhatsApp</label>
+                <input type="tel" id="cfg-whatsapp" required>
+              </div>
+              <button type="submit" class="btn-primary">Salvar alterações</button>
+            </form>
+          </div>
+
+          <div class="config-card">
+            <h3>🤖 Configurar Assistente IA</h3>
+            <p>Defina como a IA deve responder aos seus clientes.</p>
+            <div class="form-group">
+              <label>Instruções para a IA</label>
+              <textarea id="cfg-prompt-ia" rows="4" placeholder="Ex: Você é um atendente atencioso de um buffet de churrasco. Responda sempre em português, de forma amigável e direta."></textarea>
+            </div>
+            <button type="button" class="btn-primary" onclick="app.salvarConfigIA()">Salvar configuração da IA</button>
+          </div>
+
+          <div class="config-card">
+            <h3>📋 Modelos de mensagem</h3>
+            <p>Mensagens prontas para enviar rápido aos clientes.</p>
+            <div class="modelos-lista" id="lista-modelos">
+              <!-- modelos carregados via JS -->
+            </div>
+            <button type="button" class="btn-secondary" onclick="app.abrirModalModelo()">+ Novo modelo</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===== MODAIS ===== -->
+  <div id="modal-overlay" class="modal-overlay" style="display:none;"></div>
+
+  <div id="modal-lead" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Novo Contato</h3>
+        <button type="button" class="modal-close" onclick="app.fecharModal('modal-lead')">×</button>
+      </div>
+      <form id="form-novo-lead">
+        <div class="form-group">
+          <label>Nome completo</label>
+          <input type="text" id="lead-nome" required>
+        </div>
+        <div class="form-group">
+          <label>Telefone / WhatsApp</label>
+          <input type="tel" id="lead-telefone" required>
+        </div>
+        <div class="form-group">
+          <label>Como conheceu?</label>
+          <select id="lead-origem">
+            <option value="whatsapp">WhatsApp</option>
+            <option value="instagram">Instagram</option>
+            <option value="facebook">Facebook</option>
+            <option value="indicacao">Indicação</option>
+            <option value="outro">Outro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>O que ele quer?</label>
+          <textarea id="lead-interesse" rows="3" placeholder="Ex: Orçamento para churrasco de 50 pessoas"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="app.fecharModal('modal-lead')">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar contato</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-venda" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Nova Venda / Oportunidade</h3>
+        <button type="button" class="modal-close" onclick="app.fecharModal('modal-venda')">×</button>
+      </div>
+      <form id="form-nova-venda">
+        <div class="form-group">
+          <label>Contato (cliente)</label>
+          <select id="venda-contato" required>
+            <option value="">Escolha um contato cadastrado</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Título da venda</label>
+          <input type="text" id="venda-titulo" placeholder="Ex: Churrasco - Aniversário" required>
+        </div>
+        <div class="form-group">
+          <label>Valor estimado (R$)</label>
+          <input type="number" id="venda-valor" min="0" step="0.01" required>
+        </div>
+        <div class="form-group">
+          <label>Descrição</label>
+          <textarea id="venda-descricao" rows="3"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="app.fecharModal('modal-venda')">Cancelar</button>
+          <button type="submit" class="btn-primary">Criar venda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-modelo" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Novo Modelo de Mensagem</h3>
+        <button type="button" class="modal-close" onclick="app.fecharModal('modal-modelo')">×</button>
+      </div>
+      <form id="form-novo-modelo">
+        <div class="form-group">
+          <label>Nome do modelo</label>
+          <input type="text" id="modelo-nome" placeholder="Ex: Confirmação de orçamento" required>
+        </div>
+        <div class="form-group">
+          <label>Texto da mensagem</label>
+          <textarea id="modelo-texto" rows="4" placeholder="Olá {nome}, seu orçamento está pronto!" required></textarea>
+          <p class="small-hint">Use {nome} para personalizar com o nome do cliente.</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="app.fecharModal('modal-modelo')">Cancelar</button>
+          <button type="submit" class="btn-primary">Salvar modelo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/simple/app.js"></script>
+</body>
+</html>
