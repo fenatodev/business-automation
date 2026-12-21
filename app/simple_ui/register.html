@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criar empresa - Business Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/simple/styles.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-icon">🚀</div>
+        <h1>Business Automation</h1>
+        <p>Automação simples para o seu negócio</p>
+      </div>
+
+      <h2>Criar sua empresa</h2>
+      <p>Preencha para começar a usar o sistema</p>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label for="reg-nome-empresa">Nome da empresa</label>
+          <input type="text" id="reg-nome-empresa" placeholder="Ex: Buffet do João" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-nicho">Tipo de negócio</label>
+          <select id="reg-nicho" required>
+            <option value="">Escolha uma opção</option>
+            <option value="buffet">Buffet / Churrasco / Eventos</option>
+            <option value="clinica">Clínica / Consultório</option>
+            <option value="loja">Loja / Comércio</option>
+            <option value="servico">Serviços (eletricista, encanador, etc.)</option>
+            <option value="outro">Outro tipo de negócio</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-email">E-mail de contato</label>
+          <input type="email" id="reg-email" placeholder="contato@empresa.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-telefone">WhatsApp</label>
+          <input type="tel" id="reg-telefone" placeholder="(11) 99999-9999" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-senha">Criar senha</label>
+          <input type="password" id="reg-senha" placeholder="Mínimo 6 caracteres" required>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-confirmar-senha">Confirmar senha</label>
+          <input type="password" id="reg-confirmar-senha" placeholder="Repita a senha" required>
+        </div>
+
+        <button type="submit" class="btn-primary btn-block">Criar empresa e entrar</button>
+      </form>
+
+      <div class="auth-divider">
+        <span>ou</span>
+      </div>
+
+      <button type="button" class="btn-outline btn-block" id="go-login">
+        Já tenho uma conta
+      </button>
+
+      <div id="reg-error-msg" class="error-msg" style="display:none;"></div>
+    </div>
+  </div>
+
+  <script src="/simple/auth.js"></script>
+  <script src="/simple/app.js"></script>
+</body>
+</html>

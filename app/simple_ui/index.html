@@ -3,102 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Business Automation - Painel da Empresa</title>
+  <title>Painel - Business Automation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/simple/styles.css">
 </head>
-<body>
-  <!-- ===== TELA DE LOGIN ===== -->
-  <div id="login-screen" class="screen active">
-    <div class="login-card">
-      <div class="login-brand">
-        <div class="brand-icon">🚀</div>
-        <h1>Business Automation</h1>
-        <p>Automação simples para o seu negócio</p>
-      </div>
-
-      <form id="login-form">
-        <div class="form-group">
-          <label for="email">E-mail da empresa</label>
-          <input type="email" id="email" placeholder="empresa@exemplo.com" required>
-        </div>
-
-        <div class="form-group">
-          <label for="password">Senha</label>
-          <input type="password" id="password" placeholder="••••••••" required>
-        </div>
-
-        <button type="submit" class="btn-primary btn-block">Entrar no painel</button>
-
-        <p class="login-help">
-          Primeira vez? <a href="#" id="show-register">Criar minha empresa</a>
-        </p>
-      </form>
-
-      <div id="error-msg" class="error-msg" style="display:none;"></div>
-    </div>
-  </div>
-
-  <!-- ===== TELA DE CADASTRO DE EMPRESA ===== -->
-  <div id="register-screen" class="screen">
-    <div class="register-card">
-      <div class="register-header">
-        <button type="button" id="back-to-login" class="btn-back">← Voltar</button>
-        <h2>Criar sua empresa</h2>
-        <p>Preencha para começar a usar o sistema</p>
-      </div>
-
-      <form id="register-form">
-        <div class="form-group">
-          <label for="reg-nome-empresa">Nome da empresa</label>
-          <input type="text" id="reg-nome-empresa" placeholder="Ex: Buffet do João" required>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-nicho">Tipo de negócio</label>
-          <select id="reg-nicho" required>
-            <option value="">Escolha uma opção</option>
-            <option value="buffet">Buffet / Churrasco / Eventos</option>
-            <option value="clinica">Clínica / Consultório</option>
-            <option value="loja">Loja / Comércio</option>
-            <option value="servico">Serviços (eletricista, encanador, etc.)</option>
-            <option value="outro">Outro tipo de negócio</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-email">E-mail de contato</label>
-          <input type="email" id="reg-email" placeholder="contato@empresa.com" required>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-telefone">WhatsApp</label>
-          <input type="tel" id="reg-telefone" placeholder="(11) 99999-9999" required>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-senha">Criar senha</label>
-          <input type="password" id="reg-senha" placeholder="Mínimo 6 caracteres" required>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-confirmar-senha">Confirmar senha</label>
-          <input type="password" id="reg-confirmar-senha" placeholder="Repita a senha" required>
-        </div>
-
-        <button type="submit" class="btn-primary btn-block">Criar empresa e entrar</button>
-      </form>
-
-      <div id="reg-error-msg" class="error-msg" style="display:none;"></div>
-    </div>
-  </div>
-
-  <!-- ===== PAINEL PRINCIPAL ===== -->
-  <div id="dashboard-screen" class="screen" style="display:none;">
-    <!-- Sidebar -->
-    <nav class="sidebar">
+<body class="theme-light">
+  <div class="dashboard">
+    <!-- Sidebar (oculta em mobile) -->
+    <nav class="sidebar" id="sidebar">
       <div class="sidebar-brand">
         <div class="brand-icon">🚀</div>
         <div>
@@ -138,13 +52,22 @@
       </ul>
 
       <div class="sidebar-footer">
+        <button type="button" id="btn-tema" class="btn-tema" title="Alternar tema">
+          🌙
+        </button>
         <button type="button" id="btn-sair" class="btn-sair">Sair</button>
       </div>
     </nav>
 
+    <!-- Overlay do sidebar em mobile -->
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
     <!-- Conteúdo principal -->
     <main class="main-content">
       <header class="main-header">
+        <button type="button" id="btn-menu" class="btn-menu" title="Menu">
+          ☰
+        </button>
         <h1 id="page-title">Visão Geral</h1>
         <div class="user-area">
           <span class="user-name" id="user-name">Operador</span>
@@ -373,10 +296,10 @@
     </main>
   </div>
 
-  <!-- ===== MODAIS ===== -->
-  <div id="modal-overlay" class="modal-overlay" style="display:none;"></div>
+  <!-- Modal: Novo Contato (apenas abre ao clicar no botão) -->
+  <div id="modal-overlay" class="modal-overlay"></div>
 
-  <div id="modal-lead" class="modal" style="display:none;">
+  <div id="modal-lead" class="modal">
     <div class="modal-content">
       <div class="modal-header">
         <h3>Novo Contato</h3>
@@ -413,7 +336,8 @@
     </div>
   </div>
 
-  <div id="modal-venda" class="modal" style="display:none;">
+  <!-- Modal: Nova Venda -->
+  <div id="modal-venda" class="modal">
     <div class="modal-content">
       <div class="modal-header">
         <h3>Nova Venda / Oportunidade</h3>
@@ -446,7 +370,8 @@
     </div>
   </div>
 
-  <div id="modal-modelo" class="modal" style="display:none;">
+  <!-- Modal: Novo Modelo de Mensagem -->
+  <div id="modal-modelo" class="modal">
     <div class="modal-content">
       <div class="modal-header">
         <h3>Novo Modelo de Mensagem</h3>

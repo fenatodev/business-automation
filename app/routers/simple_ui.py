@@ -38,7 +38,9 @@ _HEADERS = {
 
 
 def _local_only(request: Request) -> None:
-    """Restringe acesso a loopback (segurança: não expor na rede pública sem auth)."""
+    """Restringe acesso a redes privadas (loopback, Tailscale, LAN local).
+    Não expor na rede pública sem auth.
+    """
     client = request.client
     hostname = request.url.hostname
     if client is not None and client.host == "testclient":
@@ -46,13 +48,12 @@ def _local_only(request: Request) -> None:
             return
     else:
         try:
-            is_loopback = client is not None and ipaddress.ip_address(
-                client.host
-            ).is_loopback
+            ip = ipaddress.ip_address(client.host)
+            # Permite loopback e redes privadas (RFC 1918 + CGNAT Tailscale)
+            if ip.is_loopback or ip.is_private:
+                return
         except ValueError:
-            is_loopback = False
-        if is_loopback and hostname in _ALLOWED_HOSTS - {"testserver"}:
-            return
+            pass
     raise HTTPException(status_code=404, detail="Not found")
 
 
@@ -68,6 +69,21 @@ def _static_response(request: Request, filename: str, media_type: str):
 @router.get("")
 def simple_page(request: Request):
     return _static_response(request, "index.html", "text/html")
+
+
+@router.get("/login.html")
+def login_page(request: Request):
+    return _static_response(request, "login.html", "text/html")
+
+
+@router.get("/register.html")
+def register_page(request: Request):
+    return _static_response(request, "register.html", "text/html")
+
+
+@router.get("/auth.js")
+def auth_script(request: Request):
+    return _static_response(request, "auth.js", "text/javascript")
 
 
 @router.get("/app.js")
