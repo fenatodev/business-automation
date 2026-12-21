@@ -29,10 +29,16 @@ const app = {
       btnSair.addEventListener('click', () => this.sair());
     }
 
-    // Alternar tema
+    // Alternar tema (sidebar)
     const btnTema = document.getElementById('btn-tema');
     if (btnTema) {
       btnTema.addEventListener('click', () => this.alternarTema());
+    }
+
+    // Alternar tema (cabeçalho)
+    const btnTemaHeader = document.getElementById('btn-tema-header');
+    if (btnTemaHeader) {
+      btnTemaHeader.addEventListener('click', () => this.alternarTema());
     }
 
     // Menu hamburguer (mobile)
@@ -94,11 +100,20 @@ const app = {
       buscaConv.addEventListener('input', (e) => this.filtrarConversas(e.target.value));
     }
 
-    // IA
+    // IA - formulário de envio
+    const formIA = document.getElementById('form-ia');
+    if (formIA) {
+      formIA.addEventListener('submit', (e) => this.enviarParaIA(e));
+    }
+
+    // IA - Enter no input
     const inputIA = document.getElementById('input-ia');
     if (inputIA) {
       inputIA.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') this.enviarParaIA();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.enviarParaIA(e);
+        }
       });
     }
   },
@@ -637,8 +652,30 @@ const app = {
   },
 
   async abrirConversa(convId) {
-    console.log('Abrir conversa:', convId);
-  }
+    try {
+      const messages = await this.chamarAPI(`/conversations/${convId}/messages`);
+      this.conversaAtivaId = convId;
+      this.carregarConversas();
+      this.renderizarConversa(convId, messages);
+    } catch (erro) {
+      console.error('Erro ao abrir conversa:', erro);
+    }
+  },
+
+  renderizarConversa(convId, messages) {
+    const container = document.getElementById('ia-messages');
+    container.innerHTML = '';
+
+    if (!messages || messages.length === 0) {
+      container.innerHTML = '<div class="ia-message ia-bot">Nenhuma mensagem nesta conversa ainda.</div>';
+      return;
+    }
+
+    messages.forEach(msg => {
+      const tipo = msg.sender_type === 'agent' ? 'bot' : 'usuario';
+      this.adicionarMensagemIA(msg.content, tipo);
+    });
+  },
 
 };
 
