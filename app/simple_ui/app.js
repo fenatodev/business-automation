@@ -13,6 +13,7 @@ const app = {
   vendas: [],
   modelos: [],
   secaoAtual: 'dashboard',
+  conversaAtivaId: null,
 
   // ===== INICIALIZAÇÃO =====
   async init() {
@@ -626,7 +627,20 @@ const app = {
     input.value = '';
 
     try {
-      const resposta = await this.chamarAPI('/conversations/1/agent-reply', 'POST', {
+      // Obter ou criar conversa ativa para a empresa
+      let convId = this.conversaAtivaId;
+      if (!convId) {
+        // Criar nova conversa para a empresa
+        const novaConversa = await this.chamarAPI('/conversations', 'POST', {
+          company_id: this.empresa.id,
+          channel: 'whatsapp',
+          status: 'open'
+        });
+        convId = novaConversa.id;
+        this.conversaAtivaId = convId;
+      }
+
+      const resposta = await this.chamarAPI(`/conversations/${convId}/agent-reply`, 'POST', {
         content: texto
       });
 
