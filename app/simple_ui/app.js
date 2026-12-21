@@ -599,7 +599,10 @@ const app = {
   },
 
   // ===== IA =====
-  async enviarParaIA() {
+  async enviarParaIA(evento) {
+    if (evento) {
+      evento.preventDefault();
+    }
     const input = document.getElementById('input-ia');
     const texto = input.value.trim();
     if (!texto) return;

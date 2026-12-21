@@ -235,8 +235,10 @@
           </div>
 
           <div class="ia-input-area">
-            <input type="text" id="input-ia" placeholder="Digite sua pergunta...">
-            <button type="button" class="btn-primary" onclick="app.enviarParaIA()">Enviar</button>
+            <form id="form-ia" onsubmit="app.enviarParaIA(event); return false;">
+              <input type="text" id="input-ia" placeholder="Digite sua pergunta..." required>
+              <button type="submit" class="btn-primary">Enviar</button>
+            </form>
           </div>
         </div>
       </section>
