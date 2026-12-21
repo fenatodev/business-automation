@@ -94,3 +94,18 @@ def simple_script(request: Request):
 @router.get("/styles.css")
 def simple_styles(request: Request):
     return _static_response(request, "styles.css", "text/css")
+
+
+@router.get("/termos.html")
+def termos_page(request: Request):
+    return _static_response(request, "termos.html", "text/html")
+
+
+@router.get("/privacidade.html")
+def privacidade_page(request: Request):
+    return _static_response(request, "privacidade.html", "text/html")
+
+
+@router.get("/landing.html")
+def landing_page(request: Request):
+    return _static_response(request, "landing.html", "text/html")

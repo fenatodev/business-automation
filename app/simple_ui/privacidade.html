@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidade - Business Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/simple/styles.css">
+</head>
+<body class="theme-light">
+  <div class="auth-page">
+    <div class="auth-card" style="max-width: 700px;">
+      <div class="auth-brand">
+        <div class="brand-icon">🔒</div>
+        <h1>Política de Privacidade</h1>
+        <p>Última atualização: dezembro de 2026</p>
+      </div>
+
+      <div class="legal-content">
+        <h2>1. Quem somos</h2>
+        <p>A Business Automation é uma plataforma de CRM e automação de negócios para pequenas empresas. Esta política explica como coletamos, usamos e protegemos seus dados.</p>
+
+        <h2>2. Dados que coletamos</h2>
+        <p>Coletamos apenas os dados necessários para o funcionamento da plataforma:</p>
+        <ul>
+          <li>Dados da empresa: nome, slug (identificador único), nicho de negócio</li>
+          <li>Dados do usuário (operador/admin): nome, token de autenticação (armazenado como hash SHA-256)</li>
+          <li>Dados de clientes (leads e customers): nome, telefone, e-mail, fonte, interesse, status</li>
+          <li>Dados de conversas: canal, status, mensagens trocadas (conteúdo), data e hora</li>
+          <li>Dados de oportunidades: título, descrição, orçamento, prazo, status</li>
+          <li>Dados de propostas: título, escopo, entregáveis, critérios de aceitação, status</li>
+        </ul>
+
+        <h2>3. Como usamos seus dados</h2>
+        <p>Usamos seus dados apenas para:</p>
+        <ul>
+          <li>Operar a plataforma e permitir que você gerencie seu negócio</li>
+          <li>Autenticar seu acesso ao sistema</li>
+          <li>Gerar sugestões de resposta via IA (quando habilitada)</li>
+          <li>Gerar relatórios internos de sua empresa</li>
+        </ul>
+
+        <h2>4. Isolamento de dados (Multi-tenancy)</h2>
+        <p>Cada empresa é um "tenant" independente. Os dados da Empresa A NÃO são acessíveis pela Empresa B. O isolamento é aplicado em todas as consultas ao banco de dados.</p>
+
+        <h2>5. Compartilhamento de dados</h2>
+        <p>Não compartilhamos seus dados com terceiros, exceto:</p>
+        <ul>
+          <li>Quando exigido por lei ou ordem judicial</li>
+          <li>Provedores de infraestrutura (banco de dados, servidor) sob contrato de confidencialidade</li>
+          <li>Modelo de IA local (Ollama/llama.cpp) executado em seu próprio ambiente, para geração de sugestões de texto</li>
+        </ul>
+
+        <h2>6. Armazenamento e retenção</h2>
+        <p>Os dados são armazenados em banco de dados PostgreSQL. Você pode solicitar a exclusão de sua conta e dados a qualquer momento. Dados serão mantidos pelo período exigido por legislação aplicável e depois excluídos permanentemente.</p>
+
+        <h2>7. Seus direitos (LGPD)</h2>
+        <p>Conforme a Lei Geral de Proteção de Dados (LGPD - Lei 13.709/18), você tem direito a:</p>
+        <ul>
+          <li>Confirmação da existência de tratamento de seus dados</li>
+          <li>Acesso aos seus dados</li>
+          <li>Correção de dados incompletos, inexatos ou desatualizados</li>
+          <li>Anonimização, bloqueio ou eliminação de dados desnecessários ou excessivos</li>
+          <li>Portabilidade dos dados a outro fornecedor</li>
+          <li>Eliminação dos dados tratados com seu consentimento</li>
+          <li>Informação sobre entidades com as quais seus dados foram compartilhados</li>
+        </ul>
+
+        <h2>8. Segurança</h2>
+        <p>Adotamos medidas de segurança técnicas e administrativas para proteger seus dados, incluindo:</p>
+        <ul>
+          <li>Autenticação por token (Bearer) com hash SHA-256</td>
+          <li>Isolamento de tenant (cada empresa vê apenas seus próprios dados)</li>
+          <li>Comunicação criptografada quando exposto externamente</li>
+          <li>Acesso restrito a redes privadas (loopback, Tailscale, LAN local)</li>
+        </ul>
+
+        <h2>9. Cookies e armazenamento local</h2>
+        <p>Usamos o <code>localStorage</code> do navegador apenas para manter sua sessão autenticada (token, usuário e empresa) e sua preferência de tema (claro/escuro). Nenhum dado pessoal sensível é armazenado no localStorage.</p>
+
+        <h2>10. Alterações nesta Política</h2>
+        <p>Podemos atualizar esta política periodicamente. Alterações significativas serão comunicadas aos usuários.</p>
+
+        <h2>11. Contato</h2>
+        <p>Para exercer seus direitos ou tirar dúvidas sobre esta política, entre em contato pelo e-mail de suporte da sua empresa ou pelo canal oficial da Business Automation.</p>
+
+        <div class="legal-footer">
+          <p>Business Automation API - Plataforma de CRM e Automação de Negócios</p>
+          <p><a href="/simple/login.html">Voltar ao login</a> | <a href="/simple/termos.html">Termos de Uso</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/simple/app.js"></script>
+</body>
+</html>
