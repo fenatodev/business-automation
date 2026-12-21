@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     database_url: str
     ollama_url: str = "http://localhost:11434"
-    ollama_model: str = "qwen3.5-4b"
+    ollama_model: str = "qwen3.5-9b"
     access_identities_json: str = Field(
         default="[]",
         validation_alias="BA_ACCESS_IDENTITIES_JSON",

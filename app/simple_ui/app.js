@@ -30,10 +30,10 @@ const app = {
       btnSair.addEventListener('click', () => this.sair());
     }
 
-    // Alternar tema (sidebar)
-    const btnTema = document.getElementById('btn-tema');
-    if (btnTema) {
-      btnTema.addEventListener('click', () => this.alternarTema());
+    // Alternar tema (cabeçalho)
+    const btnTemaHeader = document.getElementById('btn-tema-header');
+    if (btnTemaHeader) {
+      btnTemaHeader.addEventListener('click', () => this.alternarTema());
     }
 
     // Menu hamburguer (mobile)
@@ -116,7 +116,7 @@ const app = {
   // ===== TEMA =====
   alternarTema() {
     const body = document.body;
-    const btnTema = document.getElementById('btn-tema');
+    const btnTema = document.getElementById('btn-tema-header');
     const isDark = body.classList.contains('theme-dark');
 
     if (isDark) {
@@ -135,7 +135,7 @@ const app = {
   carregarTemaSalvo() {
     const temaSalvo = localStorage.getItem('ba_tema');
     const body = document.body;
-    const btnTema = document.getElementById('btn-tema');
+    const btnTema = document.getElementById('btn-tema-header');
 
     if (temaSalvo === 'dark') {
       body.classList.remove('theme-light');
@@ -608,7 +608,7 @@ const app = {
         system_prompt: prompt,
         temperature: 0.7,
         max_tokens: 500,
-        model: 'qwen3:8b'
+        model: 'qwen3.5-9b'
       });
       alert('Configuração da IA salva!');
     } catch (erro) {
