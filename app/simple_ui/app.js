@@ -36,12 +36,6 @@ const app = {
       btnTema.addEventListener('click', () => this.alternarTema());
     }
 
-    // Alternar tema (cabeçalho)
-    const btnTemaHeader = document.getElementById('btn-tema-header');
-    if (btnTemaHeader) {
-      btnTemaHeader.addEventListener('click', () => this.alternarTema());
-    }
-
     // Menu hamburguer (mobile)
     const btnMenu = document.getElementById('btn-menu');
     const sidebar = document.getElementById('sidebar');
@@ -464,6 +458,14 @@ const app = {
   abrirConversaDoLead(leadId) {
     this.navegarPara('conversas');
     this.criarConversa(leadId);
+    // Após criar, recarrega conversas e abre a última criada
+    setTimeout(() => {
+      this.carregarConversas();
+      if (this.conversas && this.conversas.length > 0) {
+        const ultimaConversa = this.conversas[this.conversas.length - 1];
+        this.abrirConversa(ultimaConversa.id);
+      }
+    }, 500);
   },
 
   async criarConversa(leadId) {
