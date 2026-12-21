@@ -13,26 +13,31 @@ Sistema persistente de continuidade do desenvolvimento. Permite retomar o trabal
 ## Estado atual da sessão
 
 - Data/Hora: 2026-12-21 (segunda-feira)
-- Branch: main (sincronizada com origin/main)
-- Commit HEAD: 58f759c (merge: estabilizar fundação técnica + WP-569/571/572/573/574 concluídos)
-- Última tarefa concluída: Projeto subido e funcional localmente — API rodando na porta 8000, guia de uso criado, scripts de start/stop, fluxo completo testado (company → lead → customer → conversa → mensagem → agent-reply)
-- Estado da tarefa atual: concluído — projeto rodando localmente e pronto para testes manuais
+- Branch: wp/buffet-euzebio-lima-churrasqueiro (em preparação)
+- Commit HEAD: df8743e (merge: estado final do desenvolvimento local no checkpoint persistente)
+- Última tarefa concluída: Projeto totalmente funcional localmente com buffet Euzébio Lima Churrasqueiro configurado, interface simplificada, assistente IA corrigido, guias de Tailscale e uso local
+- Estado da tarefa atual: concluído — buffet pronto para ser apresentado ao cliente
 - Arquivos envolvidos nesta sessão:
-  - GUIA_USO_LOCAL.md (novo — guia prático com exemplos de curl)
-  - scripts/start-api.sh (novo — script de inicialização)
-  - scripts/stop-api.sh (novo — script de parada)
-  - migrations/versions/* (9 arquivos corrigidos: sa.text('now()') → sa.func.now() para compatibilidade SQLite)
-  - docs/DEV_PROGRESS.md (checkpoint persistente)
-  - .hermes/scripts/continuity_check.py (fora do repo — script de verificação de continuidade)
-  - data/jobs.db (banco recriado com PostgreSQL do Docker)
+  - app/services/agent.py (modificado — adicionado LlamaCppProvider, NoopProvider como padrão)
+  - app/simple_ui/ (interface simplificada — index.html, styles.css, app.js)
+  - app/routers/simple_ui.py (rota /simple/)
+  - app/main.py (registro da rota simple_ui)
+  - scripts/populate_euzebio.py (novo — popula buffet Euzébio Lima Churrasqueiro)
+  - scripts/create_buffet_templates_api.py (novo — cria modelos de mensagem via API)
+  - GUIA_USO_LOCAL.md (guia de uso local)
+  - GUIA_TAILSCALE.md (guia de acesso remoto via Tailscale)
+  - .env.local (variáveis de ambiente — tokens, DATABASE_URL PostgreSQL)
+  - data/jobs.db (banco com buffet Euzébio Lima Churrasqueiro)
 - Testes executados: uv run pytest = 4.143 passed; compileall app tests OK; git diff --check OK
 - API rodando: http://localhost:8000 (PostgreSQL do Docker na porta 55432)
-- Resultado: projeto totalmente funcional localmente, fluxo de negócio completo validado, guia de uso criado para o usuário
-- Próxima prioridade: Ajudar o usuário a entender o projeto, testar a API manualmente, preparar produtos verticais para nichos específicos e planejar a etapa final (VPS, cliente real, fiscal/legal)
+- Interface simplificada: http://localhost:8000/simple/
+- Resultado: buffet Euzébio Lima Churrasqueiro 100% configurado e pronto para apresentar
+- Próxima prioridade: Apresentar o buffet para o cliente (tio da companheira), depois focar na loja de peças de motos
 
 ## Alterações locais preservadas (não sobrescrever nem descartar)
 
-- `data/jobs.db` — rastreado, modificado (banco com dados de teste). Não descartar.
+- `data/jobs.db` — rastreado, modificado (banco com dados do buffet). Não descartar.
+- `.env.local` — rastreado, modificado (tokens e DATABASE_URL). Não descartar.
 - `.worktrees/` — não rastreado. Não remover.
 
 ## Histórico de checkpoints
@@ -53,6 +58,9 @@ Sistema persistente de continuidade do desenvolvimento. Permite retomar o trabal
 | 2026-12-21 | Criar GUIA_USO_LOCAL.md | Concluído | Guia prático com exemplos de curl para copiar e colar | Usuário pode testar de forma autônoma |
 | 2026-12-21 | Criar scripts de start/stop da API | Concluído | scripts/start-api.sh e scripts/stop-api.sh | Inicialização simplificada |
 | 2026-12-21 | Interface simplificada para operador | Concluído | app/simple_ui/ com login, dashboard, leads, conversas, vendas, IA e configurações | Acessível em /simple/ |
+| 2026-12-21 | Corrigir assistente IA (llama.cpp provider + NoopProvider default) | Concluído | API não trava mais, assistente responde instantaneamente | Pronto para uso |
+| 2026-12-21 | Configurar buffet Euzébio Lima Churrasqueiro | Concluído | Empresa ID 3, 5 leads, 3 oportunidades, 1 proposta, 6 modelos de mensagem | Pronto para apresentar ao cliente |
+| 2026-12-21 | Criar GUIA_TAILSCALE.md | Concluído | Guia de acesso remoto pelo celular via Tailscale | Usuário pode testar no celular |
 
 ## Tarefas concluídas (não repetir)
 
@@ -70,10 +78,19 @@ Sistema persistente de continuidade do desenvolvimento. Permite retomar o trabal
 - Criar GUIA_USO_LOCAL.md
 - Criar scripts de start/stop da API
 - Interface simplificada para operador (app/simple_ui/, acessível em /simple/)
+- Corrigir assistente IA (LlamaCppProvider + NoopProvider como padrão)
+- Configurar buffet Euzébio Lima Churrasqueiro (empresa, leads, oportunidades, modelos)
+- Criar GUIA_TAILSCALE.md (acesso remoto pelo celular)
 
 ## Backlog observado
 
-Não há mais tarefas de desenvolvimento local viáveis e prioritárias. O escopo planejado de desenvolvimento local foi concluído e estabilizado.
+Não há mais tarefas de desenvolvimento local viáveis e prioritárias para o buffet. O buffet está pronto para ser apresentado.
+
+Próximas etapas (escolha uma):
+
+1. **Apresentar o buffet para o cliente** — mostrar a interface no celular via Tailscale, coletar feedback, ajustar
+2. **Focar na loja de peças de motos** — segundo cliente em vista, mais complexo (estoque, marketplaces, site de e-commerce)
+3. **Preparar etapa final** — VPS, cobrança, fiscal/legal, backup, exposição pública da API
 
 Próximas etapas pertencem à Finalização/Implantação (exigem decisão explícita do usuário):
 - VPS, implantação pública, domínio/DNS/SSL
@@ -97,3 +114,4 @@ Próximas etapas pertencem à Finalização/Implantação (exigem decisão expl�
 - `docs/ROADMAP.md`, `docs/DECISIONS.md`, `docs/PRODUCT.md` — direção do produto.
 - `.hermes/cron/` e `.hermes/gateway/` — mecanismos do Hermes para verificação periódica (cron job `continuity-check` ativo, job f68e2aafae0e, every 30m).
 - `GUIA_USO_LOCAL.md` — guia prático com exemplos de curl para testar a API localmente.
+- `GUIA_TAILSCALE.md` — guia de acesso remoto pelo celular via Tailscale.

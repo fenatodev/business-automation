@@ -63,6 +63,36 @@ const app = {
       });
     });
 
+    // Fechar modais via botão X (todas as instâncias)
+    document.querySelectorAll('.modal-close').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const modal = e.target.closest('.modal');
+        if (modal) {
+          this.fecharModal(modal.id);
+        }
+      });
+    });
+
+    // Fechar modal ao clicar no overlay
+    const overlay = document.getElementById('modal-overlay');
+    if (overlay) {
+      overlay.addEventListener('click', () => {
+        document.querySelectorAll('.modal[style*="display: block"]').forEach(m => {
+          this.fecharModal(m.id);
+        });
+      });
+    }
+
+    // Fechar modal com tecla ESC
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal[style*="display: block"]').forEach(m => {
+          this.fecharModal(m.id);
+        });
+      }
+    });
+
     // Formulário de lead
     const formLead = document.getElementById('form-novo-lead');
     if (formLead) {
