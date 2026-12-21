@@ -536,9 +536,8 @@ def get_provider(name: str | None = None) -> AgentProvider:
 def _ensure_default_provider() -> None:
     """Ensure default providers are registered.
 
-    Uses NoopProvider as default for instant responses (no timeout),
-    keeps LlamaCppProvider and OllamaProvider registered for when a
-    local AI model is available and the user wants to use it.
+    Tries llama.cpp first (local model server), then Ollama, then NoopProvider
+    as fallback so the API never hangs waiting for AI.
     """
     if not _available_providers:
         llamacpp = LlamaCppProvider()
@@ -547,8 +546,17 @@ def _ensure_default_provider() -> None:
         register_provider("llamacpp", llamacpp)
         register_provider("ollama", ollama)
         register_provider("noop", noop)
-        # NoopProvider is the default so the API never hangs waiting for AI
-        register_provider("default", noop)
+        # Try llama.cpp first; if healthy, use it as default
+        health = llamacpp.health_check()
+        if health.get("status") == "healthy":
+            register_provider("default", llamacpp)
+        else:
+            # Fall back to Ollama
+            health = ollama.health_check()
+            if health.get("status") == "healthy":
+                register_provider("default", ollama)
+            else:
+                register_provider("default", noop)
 
 
 # ---------------------------------------------------------------------------
