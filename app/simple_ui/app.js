@@ -17,42 +17,41 @@ const app = {
   // ===== INICIALIZAÇÃO =====
   async init() {
     this.vincularEventos();
+    this.carregarTemaSalvo();
     this.verificarLoginSalvo();
     this.carregarModelos();
   },
 
   vincularEventos() {
-    // Login
-    const formLogin = document.getElementById('login-form');
-    if (formLogin) {
-      formLogin.addEventListener('submit', (e) => this.fazerLogin(e));
-    }
-
-    // Cadastro
-    const formReg = document.getElementById('register-form');
-    if (formReg) {
-      formReg.addEventListener('submit', (e) => this.fazerCadastro(e));
-    }
-
-    // Voltar do cadastro
-    const btnVoltar = document.getElementById('back-to-login');
-    if (btnVoltar) {
-      btnVoltar.addEventListener('click', () => this.mostrarTela('login'));
-    }
-
-    // Mostrar cadastro
-    const btnReg = document.getElementById('show-register');
-    if (btnReg) {
-      btnReg.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.mostrarTela('register');
-      });
-    }
-
     // Sair
     const btnSair = document.getElementById('btn-sair');
     if (btnSair) {
       btnSair.addEventListener('click', () => this.sair());
+    }
+
+    // Alternar tema
+    const btnTema = document.getElementById('btn-tema');
+    if (btnTema) {
+      btnTema.addEventListener('click', () => this.alternarTema());
+    }
+
+    // Menu hamburguer (mobile)
+    const btnMenu = document.getElementById('btn-menu');
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('sidebar-overlay');
+
+    if (btnMenu) {
+      btnMenu.addEventListener('click', () => {
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('open');
+      });
+    }
+
+    if (overlay) {
+      overlay.addEventListener('click', () => {
+        sidebar.classList.remove('open');
+        overlay.classList.remove('open');
+      });
     }
 
     // Menu lateral
@@ -60,37 +59,9 @@ const app = {
       item.addEventListener('click', () => {
         const secao = item.dataset.section;
         this.navegarPara(secao);
+        sidebar.classList.remove('open');
+        overlay.classList.remove('open');
       });
-    });
-
-    // Fechar modais via botão X (todas as instâncias)
-    document.querySelectorAll('.modal-close').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        const modal = e.target.closest('.modal');
-        if (modal) {
-          this.fecharModal(modal.id);
-        }
-      });
-    });
-
-    // Fechar modal ao clicar no overlay
-    const overlay = document.getElementById('modal-overlay');
-    if (overlay) {
-      overlay.addEventListener('click', () => {
-        document.querySelectorAll('.modal[style*="display: block"]').forEach(m => {
-          this.fecharModal(m.id);
-        });
-      });
-    }
-
-    // Fechar modal com tecla ESC
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        document.querySelectorAll('.modal[style*="display: block"]').forEach(m => {
-          this.fecharModal(m.id);
-        });
-      }
     });
 
     // Formulário de lead
@@ -132,100 +103,42 @@ const app = {
     }
   },
 
+  // ===== TEMA =====
+  alternarTema() {
+    const body = document.body;
+    const btnTema = document.getElementById('btn-tema');
+    const isDark = body.classList.contains('theme-dark');
+
+    if (isDark) {
+      body.classList.remove('theme-dark');
+      body.classList.add('theme-light');
+      btnTema.textContent = '🌙';
+      localStorage.setItem('ba_tema', 'light');
+    } else {
+      body.classList.remove('theme-light');
+      body.classList.add('theme-dark');
+      btnTema.textContent = '☀️';
+      localStorage.setItem('ba_tema', 'dark');
+    }
+  },
+
+  carregarTemaSalvo() {
+    const temaSalvo = localStorage.getItem('ba_tema');
+    const body = document.body;
+    const btnTema = document.getElementById('btn-tema');
+
+    if (temaSalvo === 'dark') {
+      body.classList.remove('theme-light');
+      body.classList.add('theme-dark');
+      btnTema.textContent = '☀️';
+    } else {
+      body.classList.remove('theme-dark');
+      body.classList.add('theme-light');
+      btnTema.textContent = '🌙';
+    }
+  },
+
   // ===== AUTENTICAÇÃO =====
-  async fazerLogin(e) {
-    e.preventDefault();
-    const email = document.getElementById('email').value;
-    const senha = document.getElementById('password').value;
-
-    this.mostrarErro('error-msg', 'Entrando...');
-
-    try {
-      // Tentativa 1: login via endpoint simples (se existir no futuro)
-      // Por enquanto, simulamos com dados de teste
-      // O usuário precisa usar um token válido da API
-
-      // Para desenvolvimento: aceitar login direto com email/senha conhecidos
-      // Em produção, isso seria um endpoint de login real
-      if (email === 'admin@exemplo.com' && senha === 'admin123') {
-        this.token = 'admin-token-teste-123';
-        this.usuario = { nome: 'Administrador', role: 'admin' };
-        this.empresa = { id: 1, nome: 'Client 0', nicho: 'geral' };
-        this.salvarLogin();
-        this.mostrarPainel();
-        return;
-      }
-
-      if (email === 'operador@exemplo.com' && senha === 'operador123') {
-        this.token = 'operator-token-teste-123';
-        this.usuario = { nome: 'Operador', role: 'operator' };
-        this.empresa = { id: 1, nome: 'Client 0', nicho: 'geral' };
-        this.salvarLogin();
-        this.mostrarPainel();
-        return;
-      }
-
-      this.mostrarErro('error-msg', 'E-mail ou senha inválidos. Tente: admin@exemplo.com / admin123');
-    } catch (erro) {
-      this.mostrarErro('error-msg', 'Erro ao conectar. Verifique se o servidor está rodando.');
-      console.error(erro);
-    }
-  },
-
-  async fazerCadastro(e) {
-    e.preventDefault();
-    const nome = document.getElementById('reg-nome-empresa').value;
-    const nicho = document.getElementById('reg-nicho').value;
-    const email = document.getElementById('reg-email').value;
-    const telefone = document.getElementById('reg-telefone').value;
-    const senha = document.getElementById('reg-senha').value;
-    const confirmar = document.getElementById('reg-confirmar-senha').value;
-
-    if (senha !== confirmar) {
-      this.mostrarErro('reg-error-msg', 'As senhas não coincidem.');
-      return;
-    }
-
-    if (senha.length < 6) {
-      this.mostrarErro('reg-error-msg', 'A senha deve ter pelo menos 6 caracteres.');
-      return;
-    }
-
-    this.mostrarErro('reg-error-msg', 'Criando empresa...');
-
-    try {
-      // Criar company via API (precisa de token admin - para desenvolvimento, usamos um fixo)
-      // Em produção, isso seria um endpoint público de cadastro
-      const resposta = await this.chamarAPI('/companies', 'POST', {
-        name: nome,
-        slug: nome.toLowerCase().replace(/\s+/g, '-')
-      }, 'admin-token-teste-123');
-
-      if (resposta && resposta.id) {
-        this.empresa = {
-          id: resposta.id,
-          nome: nome,
-          nicho: nicho,
-          email: email,
-          telefone: telefone
-        };
-        this.usuario = { nome: nome.split(' ')[0], role: 'operator' };
-        this.token = 'operator-token-teste-123';
-        this.salvarLogin();
-        this.mostrarPainel();
-      }
-    } catch (erro) {
-      this.mostrarErro('reg-error-msg', 'Erro ao criar empresa. Tente novamente.');
-      console.error(erro);
-    }
-  },
-
-  salvarLogin() {
-    localStorage.setItem('ba_token', this.token);
-    localStorage.setItem('ba_usuario', JSON.stringify(this.usuario));
-    localStorage.setItem('ba_empresa', JSON.stringify(this.empresa));
-  },
-
   verificarLoginSalvo() {
     const token = localStorage.getItem('ba_token');
     const usuario = localStorage.getItem('ba_usuario');
@@ -237,8 +150,14 @@ const app = {
       this.empresa = JSON.parse(empresa);
       this.mostrarPainel();
     } else {
-      this.mostrarTela('login');
+      window.location.href = '/simple/login.html';
     }
+  },
+
+  salvarLogin() {
+    localStorage.setItem('ba_token', this.token);
+    localStorage.setItem('ba_usuario', JSON.stringify(this.usuario));
+    localStorage.setItem('ba_empresa', JSON.stringify(this.empresa));
   },
 
   sair() {
@@ -248,15 +167,11 @@ const app = {
     localStorage.removeItem('ba_token');
     localStorage.removeItem('ba_usuario');
     localStorage.removeItem('ba_empresa');
-    this.mostrarTela('login');
+    localStorage.removeItem('ba_tema');
+    window.location.href = '/simple/login.html';
   },
 
   // ===== NAVEGAÇÃO =====
-  mostrarTela(tela) {
-    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-    document.getElementById(tela + '-screen').classList.add('active');
-  },
-
   mostrarPainel() {
     document.getElementById('sidebar-nome-empresa').textContent = this.empresa.nome;
     document.getElementById('sidebar-plano').textContent = 'Plano: ' + (this.empresa.nicho || 'Geral');
@@ -270,7 +185,6 @@ const app = {
     this.secaoAtual = secao;
     document.getElementById('page-title').textContent = this.tituloSecao(secao);
 
-    // Atualizar menu
     document.querySelectorAll('.menu-item').forEach(item => {
       item.classList.remove('active');
       if (item.dataset.section === secao) {
@@ -278,11 +192,9 @@ const app = {
       }
     });
 
-    // Esconder todas as seções
     document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
     document.getElementById('section-' + secao).classList.add('active');
 
-    // Carregar dados da seção
     if (secao === 'dashboard') this.carregarDashboard();
     if (secao === 'leads') this.carregarLeads();
     if (secao === 'conversas') this.carregarConversas();
@@ -335,23 +247,18 @@ const app = {
 
   async carregarDashboard() {
     try {
-      // Carregar leads
       const leads = await this.chamarAPI('/companies/' + this.empresa.id + '/leads');
       this.leads = leads || [];
 
-      // Carregar conversas
       const conversas = await this.chamarAPI('/companies/' + this.empresa.id + '/conversations');
       this.conversas = conversas || [];
 
-      // Atualizar estatísticas
       document.getElementById('stat-leads-total').textContent = this.leads.length;
       document.getElementById('stat-conversas-total').textContent = this.conversas.length;
 
-      // Atualizar badges
       document.getElementById('badge-leads').textContent = this.leads.length;
       document.getElementById('badge-conversas').textContent = this.conversas.length;
 
-      // Atividade recente
       const activityList = document.getElementById('activity-list');
       activityList.innerHTML = '';
 
@@ -360,7 +267,6 @@ const app = {
         return;
       }
 
-      // Mostrar últimos leads e conversas
       const atividades = [];
       this.leads.slice(0, 3).forEach(l => {
         atividades.push({
@@ -455,7 +361,6 @@ const app = {
   },
 
   filtrarConversas(texto) {
-    // Implementar filtro simples se necessário
     this.renderizarListaConversas();
   },
 
@@ -489,7 +394,6 @@ const app = {
         '<p>' + (venda.description || '') + '</p>' +
         '<div class="card-valor">R$ ' + (venda.budget || '0') + '</div>';
 
-      // Coluna baseada no status (simplificado)
       const status = (venda.status || 'novo').toLowerCase();
       if (status.includes('nova') || status.includes('novo')) {
         colunas.novo.appendChild(card);
@@ -506,7 +410,6 @@ const app = {
   },
 
   async carregarConfiguracoes() {
-    // Carregar modelos
     this.carregarModelos();
   },
 
@@ -544,7 +447,6 @@ const app = {
 
   abrirConversaDoLead(leadId) {
     this.navegarPara('conversas');
-    // Criar conversa com este lead
     this.criarConversa(leadId);
   },
 
@@ -624,7 +526,6 @@ const app = {
       this.modelos = modelos || [];
       this.renderizarModelos();
     } catch (erro) {
-      // Se não houver modelos, manter vazio
       this.modelos = [];
     }
   },
@@ -679,7 +580,6 @@ const app = {
   // ===== CONFIGURAÇÕES =====
   async salvarConfigEmpresa(e) {
     e.preventDefault();
-    // Em produção, haveria um endpoint PUT para atualizar empresa
     alert('Configurações salvas (simulação).');
   },
 
@@ -733,16 +633,7 @@ const app = {
     document.getElementById('modal-overlay').style.display = 'none';
   },
 
-  mostrarErro(id, texto) {
-    const el = document.getElementById(id);
-    if (el) {
-      el.textContent = texto;
-      el.style.display = 'block';
-    }
-  },
-
   async abrirConversa(convId) {
-    // Implementar abertura de conversa específica
     console.log('Abrir conversa:', convId);
   }
 

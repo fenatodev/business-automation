@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entrar - Business Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/simple/styles.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-icon">🚀</div>
+        <h1>Business Automation</h1>
+        <p>Automação simples para o seu negócio</p>
+      </div>
+
+      <h2>Bem-vindo de volta</h2>
+      <p>Entre para acessar o painel da sua empresa</p>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="email">E-mail</label>
+          <input type="email" id="email" placeholder="empresa@exemplo.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Senha</label>
+          <input type="password" id="password" placeholder="••••••••" required>
+        </div>
+
+        <button type="submit" class="btn-primary btn-block">Entrar</button>
+      </form>
+
+      <div class="auth-divider">
+        <span>ou</span>
+      </div>
+
+      <button type="button" class="btn-outline btn-block" id="go-register">
+        Criar minha empresa
+      </button>
+
+      <div id="error-msg" class="error-msg" style="display:none;"></div>
+    </div>
+  </div>
+
+  <script src="/simple/auth.js"></script>
+  <script src="/simple/app.js"></script>
+</body>
+</html>
