@@ -1024,6 +1024,7 @@ body.theme-dark .modelo-item {
   background: rgba(15, 23, 42, 0.5);
   z-index: 1000;
   backdrop-filter: blur(4px);
+  display: none;
 }
 
 .modal {
@@ -1034,6 +1035,7 @@ body.theme-dark .modelo-item {
   z-index: 1001;
   width: 100%;
   max-width: 500px;
+  display: none;
 }
 
 .modal-content {
