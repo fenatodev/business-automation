@@ -51,6 +51,8 @@ Os testes devem configurar `JOB_STORE_DB_PATH` para um banco temporário antes d
 - Não alterar comportamento fora do escopo solicitado.
 - Organizar o desenvolvimento em milestones verticais: um resultado coerente de produto/engenharia, incluindo os caminhos de código, testes e documentação diretamente necessários. Não impor limite de arquivos nem quebrar trabalho relacionado em WPs apenas para caber em uma sessão.
 - Um milestone pode atravessar várias sessões do agente. Retomar a mesma branch e o mesmo escopo até concluir ou encontrar um bloqueio real; não iniciar outro milestone automaticamente.
+- Uma branch `wp/*` diferente de `main` não é, por si só, um bloqueio. Retomar nela o milestone ainda não concluído; se já foi integrado e o worktree está limpo, iniciar o próximo milestone em uma branch nova baseada em `origin/main`, sem exigir que `main` esteja livre em outra worktree.
+- Um gate de segurança/operação bloqueia somente as ações e alterações que dele dependem. Não contornar o gate, mas também não paralisar trabalho local independente e autorizado.
 - Para milestones autorizados, usar o fluxo GitHub-first descrito abaixo; isso inclui commit e push da branch sem nova confirmação.
 - Antes de grandes refatorações, analisar primeiro.
 
@@ -262,10 +264,10 @@ autenticação existente com `gh auth status`.
 Para reduzir dependência de acesso remoto ao computador, GitHub é o canal padrão de
 handoff, evidência e revisão entre Pi e ChatGPT.
 
-Para cada work package autorizado:
+Para cada milestone autorizado:
 
 1. trabalhar em uma branch própria no formato `wp/<id>-<descricao-curta>`;
-2. se a sessão começar em `main`, criar a branch antes da primeira alteração;
+2. ao iniciar um milestone novo, criar a branch a partir de `origin/main` atualizado antes da primeira alteração; não é necessário fazer checkout de `main` se ela já estiver ativa em outra worktree;
 3. manter um milestone ativo por branch; ele pode atravessar várias sessões do agente;
 4. ao retomar, continuar a mesma branch e conferir o diff existente antes de editar;
 5. não iniciar outro milestone automaticamente antes de concluir ou bloquear o atual;
@@ -278,7 +280,8 @@ O estado remoto da branch deve ser suficiente para revisão por GitHub. Não dep
 de copiar saída da CLI nem de acesso por Desktop Commander para o handoff normal.
 
 Se já existirem alterações locais do usuário ou de outro WP, não misturá-las.
-Interromper e relatar o conflito de escopo.
+Interromper somente quando houver conflito real com o milestone; caso contrário,
+preservá-las e manter o trabalho fora do escopo em arquivos/commits separados.
 
 ### Restrições permanentes
 
@@ -377,6 +380,12 @@ Normal WP merges reviewed by ChatGPT are pre-authorized by the user. Releases, d
 - Não permitir que dois agentes editem simultaneamente o mesmo workspace/branch.
 
 Quando uma tarefa precisar de Pi, ela deve chegar como um milestone autocontido, com objetivo e aceite verificáveis, mas sem limite artificial de arquivos ou duração. Pi não deve inventar arquitetura adjacente nem puxar automaticamente o próximo milestone.
+
+Um achado de auditoria ou revisão de segurança não bloqueia automaticamente o
+desenvolvimento inteiro. Registrar como bloqueado o comportamento que depende
+da correção/revisão pendente e continuar somente trabalho independente que não
+reutilize nem exponha esse comportamento. Nunca declarar o controle seguro ou
+operar o fluxo protegido sem a revisão e validação exigidas.
 
 Mudanças de alto risco exigem segunda revisão antes da execução/aplicação quando envolverem:
 - authentication ou authorization;

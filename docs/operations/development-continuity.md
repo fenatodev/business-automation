@@ -174,6 +174,19 @@ limite artificial de arquivos ou sessões. Se a sessão acabar, registrar o
 progresso e retomar o mesmo milestone; não reiniciar a tarefa nem escolher a
 próxima automaticamente.
 
+Esse fluxo é diferente do supervisor CLI: no IDE, uma branch `wp/*` não precisa
+ser `main`. Se a branch tiver um milestone ainda não integrado, continue nela.
+Se já foi integrada (como WP-575/#575) e o checkout está limpo, crie uma nova
+branch a partir de `origin/main` atualizado no próprio worktree; não bloqueie
+por `main` estar checada em outro worktree. Não é necessário configurar
+`JUNIE_API_KEY` para o plugin do IDE; a chave é requisito do wrapper CLI do
+Junie e não deve ser compartilhada ou gravada no projeto.
+
+Um achado de segurança ou operação também não congela todo o roadmap: suspenda
+somente o comportamento que depende do gate e continue trabalho local
+independente, sem alegar que a lacuna está resolvida nem executar a operação
+protegida.
+
 Um milestone pode incluir alterações correlatas de API/UI, testes e
 documentação, desde que compartilhem um resultado e critérios de aceite.
 Dividir apenas por dependência real, decisão ainda aberta, aceite independente
