@@ -44,6 +44,22 @@ class Settings(BaseSettings):
         validation_alias="MERCADOPAGO_WEBHOOK_SECRET",
         description="Segredo para validar webhooks do Mercado Pago (opcional).",
     )
+    # --- WhatsApp Integration ---
+    whatsapp_mode: str = Field(
+        default="simulado",
+        validation_alias="WHATSAPP_MODE",
+        description="Modo do WhatsApp: 'simulado' (padrão) ou 'real'.",
+    )
+    whatsapp_ws_url: str | None = Field(
+        default=None,
+        validation_alias="WHATSAPP_WS_URL",
+        description="URL do servidor WhatsApp Web (modo real).",
+    )
+    whatsapp_session_dir: str | None = Field(
+        default=None,
+        validation_alias="WHATSAPP_SESSION_DIR",
+        description="Diretório para sessão do navegador (modo real).",
+    )
 
     @field_validator("intake_service_context")
     @classmethod

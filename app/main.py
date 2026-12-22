@@ -13,6 +13,7 @@ from app.routers.customers import router as customers_router
 from app.routers.leads import router as leads_router
 from app.routers.opportunities import router as opportunities_router
 from app.routers.payments import router as payments_router
+from app.routers.whatsapp_webhooks import router as whatsapp_webhooks_router
 from app.routers.operator_ui import router as operator_ui_router
 from app.routers.review_queue import router as review_queue_router
 from app.routers.scheduler import router as scheduler_router
@@ -35,6 +36,7 @@ app.include_router(customers_router)
 app.include_router(leads_router)
 app.include_router(opportunities_router)
 app.include_router(payments_router)
+app.include_router(whatsapp_webhooks_router)
 app.include_router(operator_ui_router)
 app.include_router(review_queue_router)
 app.include_router(internal_tasks_router)
