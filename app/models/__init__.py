@@ -396,3 +396,5 @@ class InternalTask(Base):
     result: Mapped[dict | None] = mapped_column(JSON)
     error_code: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+from app.models.payment import Payment, PaymentTransaction  # noqa: E402, F401
