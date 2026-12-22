@@ -24,6 +24,26 @@ class Settings(BaseSettings):
         max_length=2000,
         validation_alias="BA_INTAKE_SERVICE_CONTEXT",
     )
+    # --- Mercado Pago Checkout Transparente (Orders API) ---
+    mercadopago_access_token: str = Field(
+        default="",
+        validation_alias="MERCADOPAGO_ACCESS_TOKEN",
+        description="Access Token privado do Mercado Pago (backend). Nunca expor no frontend.",
+    )
+    mercadopago_public_key: str = Field(
+        default="",
+        validation_alias="MERCADOPAGO_PUBLIC_KEY",
+        description="Chave pública do Mercado Pago (frontend).",
+    )
+    mercadopago_base_url: str = Field(
+        default="https://api.mercadopago.com",
+        validation_alias="MERCADOPAGO_BASE_URL",
+    )
+    mercadopago_webhook_secret: str = Field(
+        default="",
+        validation_alias="MERCADOPAGO_WEBHOOK_SECRET",
+        description="Segredo para validar webhooks do Mercado Pago (opcional).",
+    )
 
     @field_validator("intake_service_context")
     @classmethod
